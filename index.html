@@ -23,6 +23,7 @@ details{border-bottom:1px solid var(--line)}summary{display:flex;justify-content
 <form id="f">
 <div class="two"><button type="button" id="tb" aria-pressed="true">New bill</button><button type="button" id="tp" aria-pressed="false">Payment made</button></div>
 <label>Vendor name<input id="vendor" list="names" required maxlength="60"></label><datalist id="names"></datalist>
+<div id="bi"><label>Item (optional)<input id="item" list="inames" maxlength="60"></label><div class="two"><label>Bags<input id="qty" type="number" inputmode="decimal" min="0" step="0.01"></label><label>Price per bag (₹)<input id="rate" type="number" inputmode="decimal" min="0" step="0.01"></label></div></div>
 <label>Amount (₹)<input id="amount" type="number" inputmode="decimal" min="1" step="0.01" required></label>
 <div class="two"><label>Date<input id="date" type="date" required></label><label id="dl">Pay by<input id="due" type="date"></label></div>
 <label>Note (bill no., bags, UPI, cash)<input id="note" maxlength="100"></label>
@@ -30,6 +31,12 @@ details{border-bottom:1px solid var(--line)}summary{display:flex;justify-content
 <span id="msg" class="mute" role="status">Loading your records…</span>
 </form>
 <h2>Vendors</h2><div id="list"></div>
+<h2>Add vendor or update number</h2>
+<form id="vf"><label>Vendor name<input id="vn" list="names" required maxlength="60"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save vendor</button></form>
+<h2>Items and purchase price</h2><div id="items"></div>
+<form id="itf"><label>Item name<input id="in" list="inames" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per bag (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><button class="main">Save item</button></form>
+<h2>Backup</h2><p class="mute">Save a backup every week and keep it in Files, Drive or WhatsApp.</p>
+<div class="two"><button type="button" id="bk">Back up</button><label><span>Restore from file</span><input type="file" id="rs" accept=".json,application/json"></label></div><p id="bmsg" class="mute" role="status"></p>
 </main>
 <script>
 const $=id=>document.getElementById(id),KEY='vendorKhata';
@@ -38,19 +45,20 @@ const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
 const iso=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const nice=s=>new Date(s+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
-function setType(t){type=t;$('tb').setAttribute('aria-pressed',t=='bill');$('tp').setAttribute('aria-pressed',t=='pay');$('dl').hidden=t=='pay';$('save').textContent=t=='bill'?'Save bill':'Save payment'}
+function setType(t){type=t;$('tb').setAttribute('aria-pressed',t=='bill');$('tp').setAttribute('aria-pressed',t=='pay');$('dl').hidden=$('bi').hidden=t=='pay';$('save').textContent=t=='bill'?'Save bill':'Save payment'}
 $('tb').onclick=()=>setType('bill');$('tp').onclick=()=>setType('pay');
 $('date').value=iso(new Date());
 function render(){
   const today=iso(new Date()),soon=iso(new Date(Date.now()+7*864e5)),groups={};
-  items.forEach(i=>(groups[i.vendor.toLowerCase()]??=[]).push(i));
+  items.filter(i=>i.type!='item').forEach(i=>(groups[i.vendor.toLowerCase()]??=[]).push(i));
   const vendors=Object.values(groups).map(g=>{
     let paid=g.filter(i=>i.type=='pay').reduce((s,i)=>s+Math.round(i.amount*100),0),owe=-paid,late=0,next='';
     g.filter(i=>i.type=='bill').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.date.localeCompare(b.date)).forEach(b=>{
       const a=Math.round(b.amount*100),used=Math.min(a,paid),left=a-used;paid-=used;owe+=a;
       if(left&&b.due){if(b.due<today)late+=left;else if(!next||b.due<next)next=b.due}
     });
-    return{name:g[0].vendor,g,owe:owe/100,late:late/100,next};
+    const sum=t=>g.filter(i=>i.type==t).reduce((s,i)=>s+i.amount,0),info=g.find(i=>i.type=='vendor');
+    return{name:g[0].vendor,g,info,billed:sum('bill'),paid:sum('pay'),owe:owe/100,late:late/100,next};
   }).sort((a,b)=>b.late-a.late||(a.next||'9999').localeCompare(b.next||'9999')||b.owe-a.owe);
   $('total').textContent=money(vendors.reduce((s,v)=>s+Math.max(v.owe,0),0));
   const late=vendors.reduce((s,v)=>s+v.late,0),due=vendors.filter(v=>v.next&&v.next<=soon).length;
@@ -62,16 +70,29 @@ function render(){
     const d=el('details'),s=el('summary'),l=el('span',v.name);d.dataset.k=v.name.toLowerCase();d.open=open.has(d.dataset.k);
     l.append(el('br'),el('span',v.late?money(v.late)+' overdue':v.next?'Pay by '+nice(v.next):v.owe>0?'No due date':v.owe<0?'Advance paid':'Cleared',v.late?'mute red':'mute'));
     s.append(l,el('b',money(Math.abs(v.owe)),v.owe>0?'':'green'));d.append(s);
-    v.g.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
-      const r=el('div','','row'),x=el('button','Delete');
-      r.append(el('span',(i.type=='bill'?'Bill ':'Paid ')+money(i.amount)+', '+nice(i.date)+(i.note?', '+i.note:''),i.type=='pay'?'green':''),x);
-      x.onclick=()=>{if(x.textContent=='Delete'){x.textContent='Confirm delete';return}remove(i.id)};
+    d.append(el('p','Total bills '+money(v.billed)+'. Paid '+money(v.paid)+'. Balance '+money(v.owe)+'.'));
+    if(v.info){const r=el('div','','row'),a=el('a','Call '+v.info.phone),w=el('a','WhatsApp');a.href='tel:'+v.info.phone.replace(/[^\d+]/g,'');const n=v.info.phone.replace(/\D/g,'');w.href='https://wa.me/'+(n.length==10?'91'+n:n);a.style.color=w.style.color='inherit';r.append(a,w);if(v.g.length==1)r.append(del(v.info.id));d.append(r)}
+    v.g.filter(i=>i.type!='vendor').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
+      const r=el('div','','row');
+      r.append(el('span',(i.type=='bill'?'Bill ':'Paid ')+money(i.amount)+', '+nice(i.date)+(i.item?', '+i.item+(i.qty?' '+i.qty+' bags':'')+(i.rate?' at '+money(i.rate):''):'')+(i.note?', '+i.note:''),i.type=='pay'?'green':''),del(i.id));
       d.append(r);
     });
     return d;
   }));
+  const goods=items.filter(i=>i.type=='item').sort((a,b)=>a.name.localeCompare(b.name));
+  $('inames').replaceChildren(...goods.map(i=>{const o=el('option');o.value=i.name;return o}));
+  $('items').replaceChildren(...goods.map(i=>{const r=el('div','','row');r.append(el('span',i.name+': '+money(i.price)+' per bag'),del(i.id));return r}));
   if(!vendors.length)$('list').append(el('p','No vendors yet. Add your first bill above.','mute'));
 }
+function del(id){const x=el('button','Delete');x.type='button';x.onclick=()=>{if(x.textContent=='Delete'){x.textContent='Confirm delete';return}remove(id)};return x}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const clean=t=>t.trim().replace(/\s+/g,' ');
+const same=(a,b)=>a.toLowerCase()==b.toLowerCase();
+async function put(id,o){
+  if(col)return col.doc(id).set(o);
+  const next=[...items.filter(i=>i.id!=id),{id,...o}];localStorage.setItem(KEY,JSON.stringify(next));items=next;render();
+}
+const saveItem=(name,price)=>put(items.find(i=>i.type=='item'&&same(i.name,name))?.id||newId(),{type:'item',name,price});
 function saveLocal(){localStorage.setItem(KEY,JSON.stringify(items))}
 async function remove(id){
   try{if(col)await col.doc(id).delete();else{items=items.filter(i=>i.id!=id);saveLocal();render()}}
@@ -80,14 +101,31 @@ async function remove(id){
 $('f').onsubmit=async e=>{
   e.preventDefault();
   const vendor=$('vendor').value.trim().replace(/\s+/g,' ');if(!vendor)return;
-  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'?$('due').value:'',note:$('note').value.trim()};
+  const id=newId(),name=type=='bill'?clean($('item').value):'';
+  const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'?$('due').value:'',note:$('note').value.trim(),item:name,qty:name?+$('qty').value:0,rate:name?+$('rate').value:0};
   $('save').disabled=true;
   try{
-    if(col)await col.doc(id).set(item);else{items.push({id,...item});saveLocal();render()}
-    ['vendor','amount','due','note'].forEach(k=>$(k).value='');$('msg').textContent='Saved.';
+    await put(id,item);if(name&&item.rate)await saveItem(name,item.rate);
+    ['vendor','amount','due','note','item','qty','rate'].forEach(k=>$(k).value='');$('msg').textContent='Saved.';
   }catch(err){$('msg').textContent='Not saved. Check your internet and try again.'}
   $('save').disabled=false;
+};
+$('qty').oninput=$('rate').oninput=()=>{const t=$('qty').value*$('rate').value;if(t)$('amount').value=t.toFixed(2)};
+$('item').onchange=()=>{const f=items.find(i=>i.type=='item'&&same(i.name,clean($('item').value)));if(f){$('rate').value=f.price;$('rate').oninput()}};
+$('vf').onsubmit=async e=>{e.preventDefault();const vendor=clean($('vn').value),phone=$('vp').value.trim();if(!vendor)return;
+  try{await put(items.find(i=>i.type=='vendor'&&same(i.vendor,vendor))?.id||newId(),{type:'vendor',vendor,phone});e.target.reset()}catch(x){$('msg').textContent='Vendor not saved.'}};
+$('itf').onsubmit=async e=>{e.preventDefault();const n=clean($('in').value);if(!n)return;
+  try{await saveItem(n,+$('ip').value);e.target.reset()}catch(x){$('msg').textContent='Item not saved.'}};
+$('bk').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='vendor-khata-backup-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();$('bmsg').textContent='Backup file created. Check your Downloads.'};
+$('rs').onchange=async e=>{
+  try{
+    const data=JSON.parse(await e.target.files[0].text());
+    const ok=i=>i&&typeof i.id=='string'&&(i.type=='item'?typeof i.name=='string'&&Number.isFinite(i.price):typeof i.vendor=='string'&&(i.type=='vendor'?typeof i.phone=='string':['bill','pay'].includes(i.type)&&Number.isFinite(i.amount)&&typeof i.date=='string'));
+    if(!Array.isArray(data)||!data.every(ok))throw 0;
+    for(const{id,...o}of data)await put(id,o);
+    $('bmsg').textContent='Restored '+data.length+' records.';
+  }catch(x){$('bmsg').textContent='Could not restore. Choose a Vendor Khata backup file.'}
+  e.target.value='';
 };
 function ready(text){$('save').disabled=false;$('msg').textContent=text;render()}
 function local(){try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}ready('Records are saved only on this device.')}
