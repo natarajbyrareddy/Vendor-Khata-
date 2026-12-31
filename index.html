@@ -1,12 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vendor Khata</title>
+<title>Siri Rice Traders</title>
+<meta name="apple-mobile-web-app-title" content="Siri Rice Traders">
+<link rel="apple-touch-icon" href="icon.png?v=1">
+<link rel="icon" href="icon.png?v=1">
 <meta name="claude:search" content="A vendor payment tracker for a shop. Add purchase bills and payments, and see what is pending or overdue for each supplier. A simple digital khata or ledger.">
 <style>
-:root{color-scheme:light;--bg:#f3faf6;--card:#fff;--ink:#10291f;--mute:#56695f;--line:#d5e9de;--red:#047857;--tint:#dcf5e9;--on:#fff;--green:#157347;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1612;--card:#12231c;--ink:#e8f5ee;--mute:#9cb5a9;--line:#27453a;--red:#4fd1a0;--tint:#163a2c;--on:#03251a;--green:#6fcf97}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0b1612;--card:#12231c;--ink:#e8f5ee;--mute:#9cb5a9;--line:#27453a;--red:#4fd1a0;--tint:#163a2c;--on:#03251a;--green:#6fcf97}
+:root{color-scheme:light;--bg:#f7f7f5;--card:#fff;--ink:#1c2430;--mute:#646b76;--line:#e4e4e0;--red:#1f3a5f;--tint:#e9edf3;--on:#fff;--green:#157347;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#11151b;--card:#1a2029;--ink:#eceff3;--mute:#a2abb8;--line:#2e3744;--red:#9dbbe3;--tint:#243146;--on:#0c1726;--green:#6fcf97}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#11151b;--card:#1a2029;--ink:#eceff3;--mute:#a2abb8;--line:#2e3744;--red:#9dbbe3;--tint:#243146;--on:#0c1726;--green:#6fcf97}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,system-ui,sans-serif}
 main{max-width:34rem;margin:auto;padding:16px 16px 100px}h1{font-size:1.75rem;margin:8px 0 16px;letter-spacing:-.02em}h2{font-size:1.05rem;margin:22px 0 8px}
 .card,.total,form,details,#items .row{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 2px 10px #0000000a}
@@ -36,9 +39,11 @@ main{padding-bottom:170px}.sum{border:1px solid;border-radius:14px;padding:14px;
 .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.line{display:grid;gap:10px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.line .rm{justify-self:end;width:auto;padding:5px 10px;font-size:.85rem}.line:only-child .rm{display:none}
 h1{font-size:1.3rem}h2{font-size:.95rem}.total b,.sum b{font-size:1.25rem}summary b,.amt b{font-size:1rem}input,select{font-size:16px}
 .screen{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 40px}#sheet{z-index:6}#isheet{z-index:6}
+.bill{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}.ln{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.ln>span{white-space:nowrap}
+.bill .red{color:#c2410c;font-weight:600}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
-<section id="home"><div class="sum out"><b id="total">₹0</b>To pay vendors ↑</div>
+<section id="home"><div class="two"><div class="sum out"><b id="total">₹0</b>Unpaid</div><div class="sum in"><b id="tpaid">₹0</b>Paid</div></div>
 <p id="alert" class="mute"></p><h2>Transactions</h2><div id="recent"></div>
 <div class="fab"><button data-n="pay">Pay vendor</button><button data-n="bill" class="main">+ Purchase bill</button></div>
 
@@ -127,12 +132,12 @@ function render(){
   const soon=iso(new Date(Date.now()+7*864e5));left={};
   const vendors=parties(items.filter(i=>['bill','pay','vendor'].includes(i.type)||(i.type=='item'&&i.vendor)));
   const tot=l=>money(l.reduce((s,v)=>s+Math.max(v.owe,0),0));
-  $('total').textContent=tot(vendors);
+  $('total').textContent=tot(vendors);$('tpaid').textContent=money(items.filter(i=>i.type=='pay').reduce((s,i)=>s+i.amount,0));
   const late=vendors.reduce((s,v)=>s+v.late,0),due=vendors.filter(v=>v.next&&v.next<=soon).length;
   $('alert').textContent=(late?money(late)+' overdue to vendors. ':'')+(due?due+' vendor payment(s) due within 7 days.':'');
   const tx=items.filter(i=>KIND[i.type]).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
   $('recent').replaceChildren(...tx.map(i=>{const r=el('div','','card tx'),l=el('span',i.vendor),x=el('span',money(i.amount)),p=i.type=='pay'||i.type=='recv',u=!p&&left[i.id]>0;
-    l.append(el('br'),el('span',KIND[i.type][0]+', '+nice(i.date),'mute'));x.append(el('br'),el('span',p?'Done':u?'Unpaid':'Paid',u?'mute red':'mute green'));r.append(l,x);return r}));
+    l.append(el('br'),el('span',KIND[i.type][0]+', '+nice(i.date),'mute'));x.append(el('br'),el('span',p?'Done':u?'Unpaid':'Paid',u?'mute red':'mute green'));r.append(l,x);r.style.cursor='pointer';r.setAttribute('role','button');r.tabIndex=0;r.onclick=()=>{cur='list'+i.vendor.toLowerCase();render();$('vpage').hidden=false;$('vpage').scrollTop=0};return r}));
   if(!tx.length)$('recent').append(el('p','No transactions yet. Tap + to add one.','mute'));
   names();
   const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.p));
@@ -147,10 +152,17 @@ function render(){
     const nb=el('button','+ Purchase bill','main');nb.type='button';nb.onclick=()=>{openBill('bill');$('vendor').value=v.name};add.type='button';add.onclick=()=>editItem({vendor:v.name,name:'',qty:''});
     d.append(el('h2','Items ('+own.length+')'),...own.map(i=>itemCard(i)),add,el('h2','Bills and payments'),nb);
     v.g.filter(i=>i.type=='bill'||i.type=='pay').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
-      const r=el('div','','row');
-      r.append(el('span',words[i.type=='bill'?0:1]+money(i.amount)+', '+nice(i.date)+(i.lines||(i.item?[i]:[])).map(x=>', '+x.item+(x.qty?', qty '+x.qty:'')+(x.rate?' at '+money(x.rate):'')).join('')+(i.type=='bill'?left[i.id]<=0?' · Paid':left[i.id]<Math.round(i.amount*100)?' · Part paid':' · Unpaid':'')+(i.note?', '+i.note:''),i.type=='pay'?'green':''),del(i.id));
-      d.append(r);
-      if(i.type=='bill'&&left[i.id]>0){const m=el('button','Mark as paid');m.type='button';m.onclick=async()=>{m.disabled=true;try{await put(newId(),{type:'pay',vendor:v.name,amount:left[i.id]/100,date:iso(new Date()),due:'',note:'',billId:i.id})}catch(x){m.disabled=false}};d.append(m)}
+      const bill=i.type=='bill',due=left[i.id],c=el('div','','bill'),head=el('div','','top'),l=el('div'),r=el('div','','amt'),acts=el('div','','acts');
+      l.append(el('b',bill?'Purchase bill':'Payment'),el('div',nice(i.date),'mute'));
+      r.append(el('b',money(i.amount),bill?'':'green'));
+      if(bill)r.append(el('div',due<=0?'Paid':due<Math.round(i.amount*100)?money(due/100)+' left':'Unpaid',due<=0?'mute green':'mute red'));
+      head.append(l,r);c.append(head);
+      (i.lines||(i.item?[i]:[])).forEach(x=>{const row=el('div','','top ln'),n=el('div',x.item);
+        if(x.qty&&x.rate)n.append(el('div','Qty '+x.qty+' · '+money(x.rate)+' each','mute'));
+        row.append(n,el('span',x.qty&&x.rate?money(x.qty*x.rate):''));c.append(row)});
+      if(i.note)c.append(el('div',i.note,'mute'));
+      if(bill&&due>0){const m=el('button','Mark as paid');m.type='button';m.onclick=async()=>{m.disabled=true;try{await put(newId(),{type:'pay',vendor:v.name,amount:due/100,date:iso(new Date()),due:'',note:'',billId:i.id})}catch(x){m.disabled=false}};acts.append(m)}
+      acts.append(del(i.id));c.append(acts);d.append(c);
     });
     return d;
   }));
