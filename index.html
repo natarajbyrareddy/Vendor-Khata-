@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vendor Khata</title>
+<meta name="claude:search" content="A vendor payment tracker for a shop. Add purchase bills and payments, and see what is pending or overdue for each supplier. A simple digital khata or ledger.">
+<style>
+:root{color-scheme:light;--bg:#f3f5ef;--card:#fff;--ink:#17241c;--mute:#5c6b61;--line:#ccd5cc;--red:#a3212b;--on:#fff;--green:#1d6b43;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121814;--card:#1b241e;--ink:#e8eee8;--mute:#9aaa9f;--line:#344238;--red:#e8747c;--on:#200507;--green:#6fcf97}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121814;--card:#1b241e;--ink:#e8eee8;--mute:#9aaa9f;--line:#344238;--red:#e8747c;--on:#200507;--green:#6fcf97}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:16px}h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:24px 0 4px}
+.total{border-bottom:4px double var(--red);padding:8px 0 12px}.total b{display:block;font-size:2.4rem;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute);font-size:.9rem}.red{color:var(--red)}.green{color:var(--green)}
+form{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:16px}
+label{display:grid;gap:2px;font-size:.9rem}input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;min-width:0;width:100%}
+button{cursor:pointer}button.main,button[aria-pressed=true]{background:var(--red);color:var(--on);border-color:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+details{border-bottom:1px solid var(--line)}summary{display:flex;justify-content:space-between;gap:8px;padding:12px 0;cursor:pointer}summary b{white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:.9rem}.row button{width:auto;padding:4px 10px}
+</style></head><body><main>
+<h1>Vendor Khata</h1>
+<div class="total"><span class="mute">You owe vendors</span><b id="total">…</b><span id="alert" class="mute"></span></div>
+<form id="f">
+<div class="two"><button type="button" id="tb" aria-pressed="true">New bill</button><button type="button" id="tp" aria-pressed="false">Payment made</button></div>
+<label>Vendor name<input id="vendor" list="names" required maxlength="60"></label><datalist id="names"></datalist>
+<label>Amount (₹)<input id="amount" type="number" inputmode="decimal" min="1" step="0.01" required></label>
+<div class="two"><label>Date<input id="date" type="date" required></label><label id="dl">Pay by<input id="due" type="date"></label></div>
+<label>Note (bill no., bags, UPI, cash)<input id="note" maxlength="100"></label>
+<button class="main" id="save" disabled>Save bill</button>
+<span id="msg" class="mute" role="status">Loading your records…</span>
+</form>
+<h2>Vendors</h2><div id="list"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='vendorKhata';
+let type='bill',items=[],col=null;
+const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+const iso=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const nice=s=>new Date(s+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function setType(t){type=t;$('tb').setAttribute('aria-pressed',t=='bill');$('tp').setAttribute('aria-pressed',t=='pay');$('dl').hidden=t=='pay';$('save').textContent=t=='bill'?'Save bill':'Save payment'}
+$('tb').onclick=()=>setType('bill');$('tp').onclick=()=>setType('pay');
+$('date').value=iso(new Date());
+function render(){
+  const today=iso(new Date()),soon=iso(new Date(Date.now()+7*864e5)),groups={};
+  items.forEach(i=>(groups[i.vendor.toLowerCase()]??=[]).push(i));
+  const vendors=Object.values(groups).map(g=>{
+    let paid=g.filter(i=>i.type=='pay').reduce((s,i)=>s+Math.round(i.amount*100),0),owe=-paid,late=0,next='';
+    g.filter(i=>i.type=='bill').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.date.localeCompare(b.date)).forEach(b=>{
+      const a=Math.round(b.amount*100),used=Math.min(a,paid),left=a-used;paid-=used;owe+=a;
+      if(left&&b.due){if(b.due<today)late+=left;else if(!next||b.due<next)next=b.due}
+    });
+    return{name:g[0].vendor,g,owe:owe/100,late:late/100,next};
+  }).sort((a,b)=>b.late-a.late||(a.next||'9999').localeCompare(b.next||'9999')||b.owe-a.owe);
+  $('total').textContent=money(vendors.reduce((s,v)=>s+Math.max(v.owe,0),0));
+  const late=vendors.reduce((s,v)=>s+v.late,0),due=vendors.filter(v=>v.next&&v.next<=soon).length;
+  $('alert').textContent=(late?money(late)+' overdue. ':'Nothing overdue. ')+(due?due+' vendor(s) due within 7 days.':'');
+  $('alert').className=late?'red':'mute';
+  $('names').replaceChildren(...vendors.map(v=>{const o=el('option');o.value=v.name;return o}));
+  const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.k));
+  $('list').replaceChildren(...vendors.map(v=>{
+    const d=el('details'),s=el('summary'),l=el('span',v.name);d.dataset.k=v.name.toLowerCase();d.open=open.has(d.dataset.k);
+    l.append(el('br'),el('span',v.late?money(v.late)+' overdue':v.next?'Pay by '+nice(v.next):v.owe>0?'No due date':v.owe<0?'Advance paid':'Cleared',v.late?'mute red':'mute'));
+    s.append(l,el('b',money(Math.abs(v.owe)),v.owe>0?'':'green'));d.append(s);
+    v.g.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
+      const r=el('div','','row'),x=el('button','Delete');
+      r.append(el('span',(i.type=='bill'?'Bill ':'Paid ')+money(i.amount)+', '+nice(i.date)+(i.note?', '+i.note:''),i.type=='pay'?'green':''),x);
+      x.onclick=()=>{if(x.textContent=='Delete'){x.textContent='Confirm delete';return}remove(i.id)};
+      d.append(r);
+    });
+    return d;
+  }));
+  if(!vendors.length)$('list').append(el('p','No vendors yet. Add your first bill above.','mute'));
+}
+function saveLocal(){localStorage.setItem(KEY,JSON.stringify(items))}
+async function remove(id){
+  try{if(col)await col.doc(id).delete();else{items=items.filter(i=>i.id!=id);saveLocal();render()}}
+  catch(e){$('msg').textContent='Could not delete. Please try again.'}
+}
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const vendor=$('vendor').value.trim().replace(/\s+/g,' ');if(!vendor)return;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'?$('due').value:'',note:$('note').value.trim()};
+  $('save').disabled=true;
+  try{
+    if(col)await col.doc(id).set(item);else{items.push({id,...item});saveLocal();render()}
+    ['vendor','amount','due','note'].forEach(k=>$(k).value='');$('msg').textContent='Saved.';
+  }catch(err){$('msg').textContent='Not saved. Check your internet and try again.'}
+  $('save').disabled=false;
+};
+function ready(text){$('save').disabled=false;$('msg').textContent=text;render()}
+function local(){try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}ready('Records are saved only on this device.')}
+(async()=>{
+  try{
+    const db=window.claude&&await claude.use('db'),user=db&&await claude.use('user');
+    if(!user)return local();
+    col=db.collection('data/users/'+await user.id());
+    const t=setTimeout(()=>$('msg').textContent='Still loading. Check your internet.',10000);
+    col.onSnapshot(s=>{clearTimeout(t);items=s.docs.map(d=>({id:d.id,...d.data()}));ready('')},
+      ()=>{clearTimeout(t);$('msg').textContent='Could not load records. Reopen the app.'});
+  }catch(e){col=null;local()}
+})();
+</script></body></html>
