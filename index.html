@@ -4,9 +4,9 @@
 <title>Vendor Khata</title>
 <meta name="claude:search" content="A vendor payment tracker for a shop. Add purchase bills and payments, and see what is pending or overdue for each supplier. A simple digital khata or ledger.">
 <style>
-:root{color-scheme:light;--bg:#f4f7fc;--card:#fff;--ink:#14213d;--mute:#5a6785;--line:#dbe4f3;--red:#1d4ed8;--tint:#e5edff;--on:#fff;--green:#157347;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1424;--card:#162036;--ink:#eaf0fb;--mute:#9fadca;--line:#2a3856;--red:#8ab4ff;--tint:#1d2e54;--on:#081226;--green:#6fcf97}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0d1424;--card:#162036;--ink:#eaf0fb;--mute:#9fadca;--line:#2a3856;--red:#8ab4ff;--tint:#1d2e54;--on:#081226;--green:#6fcf97}
+:root{color-scheme:light;--bg:#f3faf6;--card:#fff;--ink:#10291f;--mute:#56695f;--line:#d5e9de;--red:#047857;--tint:#dcf5e9;--on:#fff;--green:#157347;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1612;--card:#12231c;--ink:#e8f5ee;--mute:#9cb5a9;--line:#27453a;--red:#4fd1a0;--tint:#163a2c;--on:#03251a;--green:#6fcf97}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1612;--card:#12231c;--ink:#e8f5ee;--mute:#9cb5a9;--line:#27453a;--red:#4fd1a0;--tint:#163a2c;--on:#03251a;--green:#6fcf97}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif}
 main{max-width:34rem;margin:auto;padding:16px 16px 100px}h1{font-size:1.75rem;margin:8px 0 16px;letter-spacing:-.02em}h2{font-size:1.05rem;margin:22px 0 8px}
 .card,.total,form,details,#items .row{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 2px 10px #0000000a}
@@ -27,27 +27,28 @@ main{padding-bottom:170px}.sum{border:1px solid;border-radius:14px;padding:14px;
 .tx{display:flex;justify-content:space-between;gap:8px;padding:14px 16px;margin-bottom:10px}.tx>span:last-child{text-align:right;white-space:nowrap}
 .fab{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;align-items:center;gap:12px;padding:0 12px}.fab button{width:auto;border-radius:99px;padding:13px 18px;background:var(--ink);color:var(--bg);box-shadow:0 4px 12px #0003}.fab .main{background:var(--red);color:var(--on)}.fab .plus{background:var(--green);font-size:1.5rem;padding:6px 18px}
 #sheet{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 12px 24px}
+.back{width:auto;background:var(--card);color:var(--red);padding:8px 16px}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><div class="sum out"><b id="total">₹0</b>To pay vendors ↑</div>
 <p id="alert" class="mute"></p><h2>Transactions</h2><div id="recent"></div>
 <div class="fab"><button data-n="pay">Pay vendor</button><button data-n="bill" class="main">+ Purchase bill</button></div>
 <div id="sheet" hidden><form id="f">
-<button type="button" id="close">Close</button>
+<button type="button" id="close" class="back">← Back</button>
 <div class="two"><button type="button" data-k="bill">Purchase bill</button><button type="button" data-k="pay">Payment made</button></div>
 <label><span id="who">Vendor name</span><input id="vendor" list="names" required maxlength="60"></label><datalist id="names"></datalist>
-<div id="bi"><label>Item (optional)<input id="item" list="inames" maxlength="60"></label><div class="two"><label>Bags<input id="qty" type="number" inputmode="decimal" min="0" step="0.01"></label><label>Price per bag (₹)<input id="rate" type="number" inputmode="decimal" min="0" step="0.01"></label></div></div>
+<div id="bi"><label>Item (optional)<input id="item" list="inames" maxlength="60"></label><div class="two"><label>Quantity<input id="qty" type="number" inputmode="decimal" min="0" step="0.01"></label><label>Price per item (₹)<input id="rate" type="number" inputmode="decimal" min="0" step="0.01"></label></div></div>
 <label>Amount (₹)<input id="amount" type="number" inputmode="decimal" min="1" step="0.01" required></label>
 <div class="two"><label>Date<input id="date" type="date" required></label><label id="dl">Pay by<input id="due" type="date"></label></div>
 <label>Note (bill no., bags, UPI, cash)<input id="note" maxlength="100"></label>
 <span id="msg" class="mute" role="status">Loading your records…</span><button class="main" id="save" disabled>Save bill</button>
 </form></div>
-</section><section id="vendors" hidden><h2>Vendors</h2><div id="list"></div>
+</section><section id="vendors" hidden><button type="button" class="back">← Back</button><h2>Vendors</h2><input id="vq" type="search" placeholder="Search vendors" aria-label="Search vendors"><div id="list" style="margin-top:10px"></div>
 <h2>Add vendor or update number</h2>
 <form id="vf"><label>Name<input id="vn" list="names" required maxlength="60"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save</button></form>
-</section><section id="stock" hidden><h2>Items and purchase price</h2><div id="items"></div>
-<form id="itf"><label>Item name<input id="in" list="inames" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per bag (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><button class="main">Save item</button></form>
-</section><section id="backup" hidden><h2>Backup</h2><p class="mute">Save a backup every week and keep it in Files, Drive or WhatsApp.</p>
+</section><section id="stock" hidden><button type="button" class="back">← Back</button><h2>Items and purchase price</h2><input id="iq" type="search" placeholder="Search items" aria-label="Search items" style="margin-bottom:10px"><div id="items"></div>
+<form id="itf"><label>Item name<input id="in" list="inames" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per item (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><button class="main">Save item</button></form>
+</section><section id="backup" hidden><button type="button" class="back">← Back</button><h2>Backup</h2><p class="mute">Save a backup every week and keep it in Files, Drive or WhatsApp.</p>
 <div class="two"><button type="button" id="bk">Back up</button><label><span>Restore from file</span><input type="file" id="rs" accept=".json,application/json"></label></div><p id="bmsg" class="mute" role="status"></p>
 </section></main>
 <nav><button data-t="home" aria-current="page">Dashboard</button><button data-t="vendors">Vendors</button><button data-t="stock">Items</button><button data-t="backup">Backup</button></nav>
@@ -84,6 +85,11 @@ function parties(src){
   }).sort((a,b)=>b.late-a.late||(a.next||'9999').localeCompare(b.next||'9999')||b.owe-a.owe);
   return vendors;
 }
+function filter(){const q=$('vq').value.trim().toLowerCase(),p=$('iq').value.trim().toLowerCase();
+  [...$('list').children].forEach(d=>d.hidden=!(d.dataset.p||'').slice(4).includes(q));
+  [...$('items').children].forEach(r=>r.hidden=!r.firstChild.textContent.split(':')[0].toLowerCase().includes(p))}
+$('vq').oninput=$('iq').oninput=filter;
+document.querySelectorAll('section .back:not(#close)').forEach(b=>b.onclick=()=>document.querySelector('[data-t=home]').click());
 function render(){
   const soon=iso(new Date(Date.now()+7*864e5));left={};
   const vendors=parties(items.filter(i=>['bill','pay','vendor'].includes(i.type)));
@@ -105,7 +111,7 @@ function render(){
     if(v.info){const r=el('div','','row'),a=el('a','Call '+v.info.phone),w=el('a','WhatsApp');a.href='tel:'+v.info.phone.replace(/[^\d+]/g,'');const n=v.info.phone.replace(/\D/g,'');w.href='https://wa.me/'+(n.length==10?'91'+n:n);a.style.color=w.style.color='inherit';r.append(a,w);if(v.g.length==1)r.append(del(v.info.id));d.append(r)}
     v.g.filter(i=>i.type!='vendor').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
       const r=el('div','','row');
-      r.append(el('span',words[i.type=='bill'?0:1]+money(i.amount)+', '+nice(i.date)+(i.item?', '+i.item+(i.qty?' '+i.qty+' bags':'')+(i.rate?' at '+money(i.rate):''):'')+(i.note?', '+i.note:''),i.type=='pay'?'green':''),del(i.id));
+      r.append(el('span',words[i.type=='bill'?0:1]+money(i.amount)+', '+nice(i.date)+(i.item?', '+i.item+(i.qty?' × '+i.qty:'')+(i.rate?' at '+money(i.rate):''):'')+(i.note?', '+i.note:''),i.type=='pay'?'green':''),del(i.id));
       d.append(r);
     });
     return d;
@@ -113,8 +119,9 @@ function render(){
   draw('list',vendors,['Bill ','Paid ']);
   const goods=items.filter(i=>i.type=='item').sort((a,b)=>a.name.localeCompare(b.name));
   $('inames').replaceChildren(...goods.map(i=>{const o=el('option');o.value=i.name;return o}));
-  $('items').replaceChildren(...goods.map(i=>{const r=el('div','','row');r.append(el('span',i.name+': '+money(i.price)+' per bag'),del(i.id));return r}));
+  $('items').replaceChildren(...goods.map(i=>{const r=el('div','','row');r.append(el('span',i.name+': '+money(i.price)+' per item'),del(i.id));return r}));
   if(!vendors.length)$('list').append(el('p','No vendors yet. Add your first bill on Home.','mute'));
+  filter();
 }
 function del(id){const x=el('button','Delete');x.type='button';x.onclick=()=>{if(x.textContent=='Delete'){x.textContent='Confirm delete';return}remove(id)};return x}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
