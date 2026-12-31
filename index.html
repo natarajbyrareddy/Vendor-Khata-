@@ -53,6 +53,16 @@ nav button{border:0;background:none;color:var(--mute)}nav button[aria-current=pa
 input,select{border:1px solid var(--soft)}input:focus,select:focus{outline:2px solid var(--soft);outline-offset:0;border-color:var(--soft)}
 body,input,select,button,.sum b,.filebtn{font-family:-apple-system,system-ui,sans-serif}.sum b{font-weight:500}
 #newv{margin-bottom:10px}.filebtn,#bk{padding:12px;margin:0;line-height:1.45}
+.sug{display:grid;gap:4px}.sug button{text-align:left;background:#fff7e6;color:#8a4b00;border-color:#f3cf8a}
+h1{color:#c2410c}section h2{color:#6d28d9}
+#total{color:#d32f2f}#tpaid{color:#15803d}.out{background:#fdecec;border-color:#f3b4b4}.in{background:#e8f7ee;border-color:#a9dfbd;color:#15803d}
+.fab button[data-n=pay]{background:#fff1e6;color:#c2410c;border-color:#f6b98c}.fab button.main{background:#e8f7ee;color:#15803d;border-color:#8fd3a8}
+#newv,#vbody button.main{background:#e6f6f8;color:#0e7490;border-color:#96d5df}#newi,#addline{background:#f1ebfd;color:#6d28d9;border-color:#c9b5f5}
+#f #save,#vf .main,#itf .main{background:#e8f7ee;color:#15803d;border-color:#8fd3a8}
+#recent .tx{border-left:5px solid #f59e0b}#list details{border-left:5px solid #0ea5b7}#items .item{border-left:5px solid #8b5cf6}.bill{border-left:5px solid #f59e0b}
+nav button[data-t=home][aria-current=page]{background:#e8efff;color:#1d4ed8}nav button[data-t=vendors][aria-current=page]{background:#e6f6f8;color:#0e7490}nav button[data-t=stock][aria-current=page]{background:#f1ebfd;color:#6d28d9}nav button[data-t=backup][aria-current=page]{background:#fff1e6;color:#c2410c}
+#bk{background:#e8efff;color:#1d4ed8}.filebtn{background:#fff1e6;color:#c2410c;border-color:#f6b98c}
+@media(prefers-color-scheme:dark){.out,.in,.sug button,.fab button[data-n],#newv,#newi,#addline,#vbody button.main,#f #save,#vf .main,#itf .main,#bk,.filebtn,nav button[data-t][aria-current=page]{background:var(--card)}}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><div class="two"><div class="sum out"><b id="total">₹0</b>Unpaid</div><div class="sum in"><b id="tpaid">₹0</b>Paid</div></div>
@@ -69,7 +79,7 @@ body,input,select,button,.sum b,.filebtn{font-family:-apple-system,system-ui,san
 </section></main>
 <div id="vpage" class="screen" hidden><button type="button" class="back" data-x>← Back</button><div id="vbody"></div></div>
 <div id="vsheet" class="screen" hidden><button type="button" class="back" data-x>← Back</button><form id="vf"><label>Name<input id="vn" list="names" required maxlength="60"></label><label>Item category<input id="vc" maxlength="60" placeholder="Rice, oil, pulses…"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save</button></form></div>
-<div id="isheet" class="screen" hidden><button type="button" class="back" data-x>← Back</button><form id="itf"><label>Vendor (required)<select id="iv" required></select></label><label>Item name<input id="in" list="inames" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per item (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><label>Number of items<input id="iqty" type="number" inputmode="decimal" min="0" step="0.01"></label><div class="card tot">Stock value <b id="itot">₹0</b></div><button class="main">Save / update item</button></form></div>
+<div id="isheet" class="screen" hidden><button type="button" class="back" data-x>← Back</button><form id="itf"><label>Vendor (required)<select id="iv" required></select></label><label>Item name<input id="in" autocomplete="off" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per item (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><label>Number of items<input id="iqty" type="number" inputmode="decimal" min="0" step="0.01"></label><div class="card tot">Stock value <b id="itot">₹0</b></div><button class="main">Save / update item</button></form></div>
 <div id="sheet" class="screen top2" hidden><form id="f">
 <button type="button" id="close" class="back">← Back</button>
 <div class="two"><button type="button" data-k="bill">Purchase bill</button><button type="button" data-k="pay">Payment made</button></div>
@@ -105,13 +115,22 @@ $('close').onclick=()=>$('sheet').hidden=true;
 function recalc(){const t=[...$('lines').children].reduce((s,r)=>s+r.querySelector('.lq').value*r.querySelector('.lr').value,0);$('amount').value=t?t.toFixed(2):''}
 function addLine(){
   const r=el('div','','line'),two=el('div','','two'),x=el('button','Remove item','rm');x.type='button';
-  const field=(label,cls,kind)=>{const l=el('label',label),n=el('input','',cls);n.type=kind;n.required=true;if(kind=='number'){n.min='0.01';n.step='0.01';n.inputMode='decimal';n.oninput=recalc}else{n.setAttribute('list','inames');n.maxLength=60}l.append(n);return l};
+  const field=(label,cls,kind)=>{const l=el('label',label),n=el('input','',cls);n.type=kind;n.required=true;if(kind=='number'){n.min='0.01';n.step='0.01';n.inputMode='decimal';n.oninput=recalc}else{n.autocomplete='off';n.maxLength=60}l.append(n);return l};
   two.append(field('Quantity','lq','number'),field('Price per item (₹)','lr','number'));r.append(field('Item','li','text'),two,x);
   r.querySelector('.li').onchange=e=>{const f=items.find(i=>i.type=='item'&&same(i.name,clean(e.target.value))&&i.vendor&&same(i.vendor,clean($('vendor').value)));if(f){r.querySelector('.lr').value=f.price;recalc()}};
   x.onclick=()=>{if($('lines').children.length>1){r.remove();recalc()}};
   $('lines').append(r);
+  suggest(r.querySelector('.li'),()=>$('vendor'),i=>{r.querySelector('.lr').value=i.price;recalc();r.querySelector('.lq').focus()});
+}
+function suggest(input,owner,pick){
+  const box=el('div','','sug');input.parentElement.after(box);
+  const show=()=>{const q=clean(input.value).toLowerCase(),v=clean(owner().value).toLowerCase(),mine=i=>(i.vendor||'').toLowerCase()==v;
+    box.replaceChildren(...items.filter(i=>i.type=='item'&&i.name.toLowerCase().includes(q)&&i.name.toLowerCase()!=q).sort((a,b)=>mine(b)-mine(a)||a.name.localeCompare(b.name)).slice(0,6).map(i=>{
+      const b=el('button',i.name+' · '+money(i.price)+(mine(i)||!i.vendor?'':' · '+i.vendor));b.type='button';b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{input.value=i.name;box.replaceChildren();pick(i)};return b}))};
+  input.addEventListener('input',show);input.addEventListener('focus',show);input.addEventListener('blur',()=>setTimeout(()=>box.replaceChildren(),250));
 }
 $('addline').onclick=addLine;addLine();
+suggest($('in'),()=>$('iv'),i=>{$('ip').value=i.price;$('ip').oninput&&$('ip').oninput()});
 function picks(){const v=$('vendor').value.trim().replace(/\s+/g,' ').toLowerCase(),own=items.filter(i=>i.type=='item'&&i.vendor&&i.vendor.toLowerCase()==v).sort((a,b)=>a.name.localeCompare(b.name));
   const opt=(val,t)=>{const o=el('option',t);o.value=val;return o};
   $('pick').replaceChildren(opt('',!v?'Enter vendor name first':own.length?'Choose an item':'No saved items for this vendor'),...own.map(i=>opt(i.id,i.name+' · '+money(i.price))))}
