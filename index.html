@@ -41,6 +41,8 @@ h1{font-size:1.3rem}h2{font-size:.95rem}.total b,.sum b{font-size:1.25rem}summar
 .screen{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 40px}#sheet{z-index:6}#isheet{z-index:6}
 .bill{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}.ln{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.ln>span{white-space:nowrap}
 .bill .red{color:#c2410c;font-weight:600}
+.fab button{background:var(--card);color:var(--red);border:1px solid var(--red)}.fab .main{background:var(--red);color:var(--on)}
+.sum b{font-family:ui-rounded,"SF Pro Rounded",Georgia,serif;font-weight:400}.sum{font-weight:500}.amt b.pp{color:#c2410c}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><div class="two"><div class="sum out"><b id="total">₹0</b>Unpaid</div><div class="sum in"><b id="tpaid">₹0</b>Paid</div></div>
@@ -137,16 +139,16 @@ function render(){
   $('alert').textContent=(late?money(late)+' overdue to vendors. ':'')+(due?due+' vendor payment(s) due within 7 days.':'');
   const tx=items.filter(i=>KIND[i.type]).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
   $('recent').replaceChildren(...tx.map(i=>{const r=el('div','','card tx'),l=el('span',i.vendor),x=el('span',money(i.amount)),p=i.type=='pay'||i.type=='recv',u=!p&&left[i.id]>0;
-    l.append(el('br'),el('span',KIND[i.type][0]+', '+nice(i.date),'mute'));x.append(el('br'),el('span',p?'Done':u?'Unpaid':'Paid',u?'mute red':'mute green'));r.append(l,x);r.style.cursor='pointer';r.setAttribute('role','button');r.tabIndex=0;r.onclick=()=>{cur='list'+i.vendor.toLowerCase();render();$('vpage').hidden=false;$('vpage').scrollTop=0};return r}));
+    l.append(el('br'),el('span',KIND[i.type][0]+', '+nice(i.date),'mute'));x.append(el('br'),el('span',p?'Paid':u?(left[i.id]<Math.round(i.amount*100)?'Partial paid':'Unpaid'):'Paid',u?'mute red':'mute green'));r.append(l,x);r.style.cursor='pointer';r.setAttribute('role','button');r.tabIndex=0;r.onclick=()=>{cur='list'+i.vendor.toLowerCase();render();$('vpage').hidden=false;$('vpage').scrollTop=0};return r}));
   if(!tx.length)$('recent').append(el('p','No transactions yet. Tap + to add one.','mute'));
   names();
   const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.p));
   const draw=(box,list,words)=>$(box).replaceChildren(...list.map(v=>{
     const d=el('details'),s=el('summary'),l=el('span',v.name);d.dataset.p=box+v.name.toLowerCase();d.open=open.has(d.dataset.p);
     if(v.info?.category)l.append(el('br'),el('span',v.info.category,'mute'));d.dataset.s=v.owe>0?'unpaid':v.billed?'paid':'';d.dataset.q=(v.name+' '+(v.info?.category||'')).toLowerCase();
-    l.append(el('br'),el('span',v.late?money(v.late)+' overdue':v.next?'Pay by '+nice(v.next):v.owe>0?'No due date':v.owe<0?'Advance paid':v.billed?'Paid':'No bills',v.late?'mute red':'mute'));
-    s.append(l,el('b',money(Math.abs(v.owe)),v.owe>0?'':'green'));d.append(s);
-    d.append(el('p','Total bills '+money(v.billed)+'. Paid '+money(v.paid)+'. Balance '+money(v.owe)+'.'));
+    l.append(el('br'),el('span',v.owe>0?(v.paid?'Partial paid':'Unpaid')+(v.late?' · '+money(v.late)+' overdue':v.next?' · Pay by '+nice(v.next):''):v.owe<0?'Paid':v.billed?'Paid':'No bills',v.late?'mute red':'mute'));
+    s.append(l,el('b',money(Math.max(v.owe,0)),v.owe>0?'':'green'));d.append(s);
+    d.append(el('p','Total bills '+money(v.billed)+'. Paid '+money(v.paid)+'. Balance '+money(Math.max(v.owe,0))+'.'+(v.owe<0?' Extra paid '+money(-v.owe)+'.':'')));
     if(v.info){const r=el('div','','row'),a=el('a','Call '+v.info.phone),w=el('a','WhatsApp');a.href='tel:'+v.info.phone.replace(/[^\d+]/g,'');const n=v.info.phone.replace(/\D/g,'');w.href='https://wa.me/'+(n.length==10?'91'+n:n);a.style.color=w.style.color='inherit';r.append(a,w);if(v.g.length==1)r.append(del(v.info.id));d.append(r)}
     const own=items.filter(i=>i.type=='item'&&i.vendor&&same(i.vendor,v.name)).sort((a,b)=>a.name.localeCompare(b.name)),add=el('button','+ Add item');
     const nb=el('button','+ Purchase bill','main');nb.type='button';nb.onclick=()=>{openBill('bill');$('vendor').value=v.name};add.type='button';add.onclick=()=>editItem({vendor:v.name,name:'',qty:''});
@@ -155,7 +157,7 @@ function render(){
       const bill=i.type=='bill',due=left[i.id],c=el('div','','bill'),head=el('div','','top'),l=el('div'),r=el('div','','amt'),acts=el('div','','acts');
       l.append(el('b',bill?'Purchase bill':'Payment'),el('div',nice(i.date),'mute'));
       r.append(el('b',money(i.amount),bill?'':'green'));
-      if(bill)r.append(el('div',due<=0?'Paid':due<Math.round(i.amount*100)?money(due/100)+' left':'Unpaid',due<=0?'mute green':'mute red'));
+      if(bill)r.append(el('div',due<=0?'Paid':due<Math.round(i.amount*100)?'Partial paid · '+money(due/100)+' left':'Unpaid',due<=0?'mute green':'mute red'));
       head.append(l,r);c.append(head);
       (i.lines||(i.item?[i]:[])).forEach(x=>{const row=el('div','','top ln'),n=el('div',x.item);
         if(x.qty&&x.rate)n.append(el('div','Qty '+x.qty+' · '+money(x.rate)+' each','mute'));
@@ -192,7 +194,7 @@ function itemCard(i,showVendor){
   l.append(el('b',i.name));
   if(showVendor)l.append(el('div',i.vendor||'No vendor yet. Tap Edit to choose one.',i.vendor?'mute':'mute red'));
   if(i.qty)l.append(el('div','Qty '+i.qty+' · Value '+money(i.qty*i.price),'mute'));
-  r.append(el('b',money(i.price)),el('div','per item','mute'));top.append(l,r);c.append(top);
+  r.append(el('span','PP ','mute'),el('b',money(i.price),'pp'),el('div','per item','mute'));top.append(l,r);c.append(top);
   if(h.length>1){const d=el('details');d.append(el('summary','Price history'));
     for(let k=h.length-1;k>=0;k--){const diff=k?h[k].price-h[k-1].price:0;d.append(el('div',(h[k].date?nice(h[k].date):'Earlier')+': '+money(h[k].price)+(diff?' ('+(diff>0?'▲ ':'▼ ')+money(Math.abs(diff))+')':''),'row'))}c.append(d)}
   const up=el('button','Edit / new price'),b=el('div','','acts');up.type='button';up.onclick=()=>editItem(i);b.append(up,del(i.id));c.append(b);return c;
@@ -237,7 +239,11 @@ $('vf').onsubmit=async e=>{e.preventDefault();const vendor=clean($('vn').value),
   try{await put(items.find(i=>i.type==kind&&same(i.vendor,vendor))?.id||newId(),{type:kind,vendor,phone,category:cat||items.find(i=>i.type=='vendor'&&same(i.vendor,vendor))?.category||''});e.target.reset();$('vsheet').hidden=true}catch(x){alertIn(e.target,'Vendor not saved.')}};
 $('itf').onsubmit=async e=>{e.preventDefault();const n=clean($('in').value),vn=$('iv').value;if(!n||!vn)return;
   try{await saveItem(vn,n,+$('ip').value,iso(new Date()),$('iqty').value===''?null:+$('iqty').value);e.target.reset();$('itot').textContent='₹0';$('isheet').hidden=true}catch(x){alertIn(e.target,'Item not saved.')}};
-$('bk').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='vendor-khata-backup-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();$('bmsg').textContent='Backup file created. Check your Downloads.'};
+$('bk').onclick=async()=>{
+  const name='vendor-khata-backup-'+iso(new Date())+'.json',file=new File([JSON.stringify(items)],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});$('bmsg').textContent='Backup shared.'}catch(x){$('bmsg').textContent='Backup not saved.'}return}
+  const a=el('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();$('bmsg').textContent='Backup file downloaded.'};
 $('rs').onchange=async e=>{
   try{
     const data=JSON.parse(await e.target.files[0].text());
