@@ -46,6 +46,13 @@ h1{font-size:1.3rem}h2{font-size:.95rem}.total b,.sum b{font-size:1.25rem}summar
 input,select{border:1px solid var(--red)}input::placeholder{color:var(--mute);opacity:1}
 .red,.mute.red,.out{color:#d32f2f}.out{background:#d32f2f12}
 .filebtn{display:grid;place-items:center;border:1px solid var(--red);border-radius:14px;background:var(--card);color:var(--red);font-weight:600;font-size:1rem;padding:12px;cursor:pointer}
+button,button.main,.fab .main,button[aria-pressed=true],.filebtn{background:var(--card);color:var(--red);border:1px solid var(--soft);font-size:14px;font-weight:600}
+button[aria-pressed=true]{background:var(--tint);border-color:var(--red)}
+nav button{border:0;background:none;color:var(--mute)}nav button[aria-current=page]{background:var(--tint);color:var(--red)}
+:root{--soft:#b9c6dc}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--soft:#46556e}}
+input,select{border:1px solid var(--soft)}input:focus,select:focus{outline:2px solid var(--soft);outline-offset:0;border-color:var(--soft)}
+body,input,select,button,.sum b,.filebtn{font-family:-apple-system,system-ui,sans-serif}.sum b{font-weight:500}
+#newv{margin-bottom:10px}.filebtn,#bk{padding:12px;margin:0;line-height:1.45}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><div class="two"><div class="sum out"><b id="total">₹0</b>Unpaid</div><div class="sum in"><b id="tpaid">₹0</b>Paid</div></div>
@@ -58,7 +65,7 @@ input,select{border:1px solid var(--red)}input::placeholder{color:var(--mute);op
 </section><section id="stock" hidden><button type="button" class="back">← Back</button><h2>Items and purchase price</h2><button type="button" class="main" id="newi" style="margin-bottom:10px">+ Add item</button><input id="iq" type="search" placeholder="Search items" aria-label="Search items" style="margin-bottom:10px"><div id="items"></div>
 
 </section><section id="backup" hidden><button type="button" class="back">← Back</button><h2>Backup</h2><p class="mute">Save a backup every week and keep it in Files, Drive or WhatsApp.</p>
-<div class="two"><button type="button" id="bk">Back up</button><label class="filebtn">Restore from file<input type="file" id="rs" hidden></label></div><p id="bmsg" class="mute" role="status"></p>
+<div class="two"><button type="button" id="bk">Back up</button><label class="filebtn">Restore<input type="file" id="rs" hidden></label></div><p id="bmsg" class="mute" role="status"></p>
 </section></main>
 <div id="vpage" class="screen" hidden><button type="button" class="back" data-x>← Back</button><div id="vbody"></div></div>
 <div id="vsheet" class="screen" hidden><button type="button" class="back" data-x>← Back</button><form id="vf"><label>Name<input id="vn" list="names" required maxlength="60"></label><label>Item category<input id="vc" maxlength="60" placeholder="Rice, oil, pulses…"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save</button></form></div>
