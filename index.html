@@ -28,8 +28,11 @@ main{padding-bottom:170px}.sum{border:1px solid;border-radius:14px;padding:14px;
 .fab{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;align-items:center;gap:12px;padding:0 12px}.fab button{width:auto;border-radius:99px;padding:13px 18px;background:var(--ink);color:var(--bg);box-shadow:0 4px 12px #0003}.fab .main{background:var(--red);color:var(--on)}.fab .plus{background:var(--green);font-size:1.5rem;padding:6px 18px}
 #sheet{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 12px 24px}
 .back{width:auto;background:var(--card);color:var(--red);padding:8px 16px}
-.item{padding:14px;margin-bottom:10px}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.price{background:var(--red);color:var(--on);font-weight:700;font-size:1.1rem;border-radius:12px;padding:6px 12px;white-space:nowrap}
-.item details{border:0;box-shadow:none;padding:0;margin:0}.item .two{margin-top:10px}.tot{padding:12px 16px}.tot b{float:right;font-size:1.2rem}
+.item{padding:12px 0;border-top:1px solid var(--line)}#items .item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.top{display:flex;justify-content:space-between;gap:12px}.amt{text-align:right;white-space:nowrap}.amt b{font-size:1.15rem}
+.item details{border:0;box-shadow:none;padding:0;margin:0;background:none}.item summary{padding:8px 0;font-size:.85rem;color:var(--mute)}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.acts button{width:auto;padding:6px 12px;font-size:.85rem}
+.tot{padding:12px 16px}.tot b{float:right}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><div class="sum out"><b id="total">₹0</b>To pay vendors ↑</div>
@@ -49,7 +52,7 @@ main{padding-bottom:170px}.sum{border:1px solid;border-radius:14px;padding:14px;
 <h2>Add vendor or update number</h2>
 <form id="vf"><label>Name<input id="vn" list="names" required maxlength="60"></label><label>Item category<input id="vc" maxlength="60" placeholder="Rice, oil, pulses…"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save</button></form>
 </section><section id="stock" hidden><button type="button" class="back">← Back</button><h2>Items and purchase price</h2><input id="iq" type="search" placeholder="Search items" aria-label="Search items" style="margin-bottom:10px"><div id="items"></div>
-<form id="itf"><label>Item name<input id="in" list="inames" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per item (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><label>Number of items<input id="iqty" type="number" inputmode="decimal" min="0" step="0.01"></label><div class="card tot">Total <b id="itot">₹0</b></div><button class="main">Save / update item</button></form>
+<form id="itf"><label>Vendor (required)<select id="iv" required></select></label><label>Item name<input id="in" list="inames" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per item (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><label>Number of items<input id="iqty" type="number" inputmode="decimal" min="0" step="0.01"></label><div class="card tot">Stock value <b id="itot">₹0</b></div><button class="main">Save / update item</button></form>
 </section><section id="backup" hidden><button type="button" class="back">← Back</button><h2>Backup</h2><p class="mute">Save a backup every week and keep it in Files, Drive or WhatsApp.</p>
 <div class="two"><button type="button" id="bk">Back up</button><label><span>Restore from file</span><input type="file" id="rs" accept=".json,application/json"></label></div><p id="bmsg" class="mute" role="status"></p>
 </section></main>
@@ -95,7 +98,7 @@ document.querySelectorAll('section .back:not(#close)').forEach(b=>b.onclick=()=>
 $('ip').oninput=$('iqty').oninput=()=>$('itot').textContent=money($('ip').value*$('iqty').value);
 function render(){
   const soon=iso(new Date(Date.now()+7*864e5));left={};
-  const vendors=parties(items.filter(i=>['bill','pay','vendor'].includes(i.type)));
+  const vendors=parties(items.filter(i=>['bill','pay','vendor'].includes(i.type)||(i.type=='item'&&i.vendor)));
   const tot=l=>money(l.reduce((s,v)=>s+Math.max(v.owe,0),0));
   $('total').textContent=tot(vendors);
   const late=vendors.reduce((s,v)=>s+v.late,0),due=vendors.filter(v=>v.next&&v.next<=soon).length;
@@ -113,9 +116,12 @@ function render(){
     s.append(l,el('b',money(Math.abs(v.owe)),v.owe>0?'':'green'));d.append(s);
     d.append(el('p','Total bills '+money(v.billed)+'. Paid '+money(v.paid)+'. Balance '+money(v.owe)+'.'));
     if(v.info){const r=el('div','','row'),a=el('a','Call '+v.info.phone),w=el('a','WhatsApp');a.href='tel:'+v.info.phone.replace(/[^\d+]/g,'');const n=v.info.phone.replace(/\D/g,'');w.href='https://wa.me/'+(n.length==10?'91'+n:n);a.style.color=w.style.color='inherit';r.append(a,w);if(v.g.length==1)r.append(del(v.info.id));d.append(r)}
-    v.g.filter(i=>i.type!='vendor').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
+    const own=items.filter(i=>i.type=='item'&&i.vendor&&same(i.vendor,v.name)).sort((a,b)=>a.name.localeCompare(b.name)),add=el('button','+ Add item');
+    add.type='button';add.onclick=()=>editItem({vendor:v.name,name:'',qty:''});
+    d.append(el('h2','Items ('+own.length+')'),...own.map(i=>itemCard(i)),add,el('h2','Bills and payments'));
+    v.g.filter(i=>i.type=='bill'||i.type=='pay').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
       const r=el('div','','row');
-      r.append(el('span',words[i.type=='bill'?0:1]+money(i.amount)+', '+nice(i.date)+(i.item?', '+i.item+(i.qty?' × '+i.qty:'')+(i.rate?' at '+money(i.rate):''):'')+(i.note?', '+i.note:''),i.type=='pay'?'green':''),del(i.id));
+      r.append(el('span',words[i.type=='bill'?0:1]+money(i.amount)+', '+nice(i.date)+(i.item?', '+i.item+(i.qty?', qty '+i.qty:'')+(i.rate?' at '+money(i.rate):''):'')+(i.note?', '+i.note:''),i.type=='pay'?'green':''),del(i.id));
       d.append(r);
     });
     return d;
@@ -123,16 +129,28 @@ function render(){
   draw('list',vendors,['Bill ','Paid ']);
   const goods=items.filter(i=>i.type=='item').sort((a,b)=>a.name.localeCompare(b.name));
   $('inames').replaceChildren(...goods.map(i=>{const o=el('option');o.value=i.name;return o}));
-  $('items').replaceChildren(...goods.map(i=>{
-    const c=el('div','','card item'),top=el('div','','top'),h=Array.isArray(i.history)?i.history:[],up=el('button','Update price');
-    c.dataset.n=i.name.toLowerCase();top.append(el('b',i.name),el('span',money(i.price)+' per item','price'));c.append(top);
-    if(i.qty)c.append(el('p',i.qty+' × '+money(i.price)+' = '+money(i.qty*i.price)));
-    if(h.length>1){const d=el('details');d.append(el('summary','Price history'));
-      for(let k=h.length-1;k>=0;k--){const diff=k?h[k].price-h[k-1].price:0;d.append(el('div',(h[k].date?nice(h[k].date):'Earlier')+': '+money(h[k].price)+(diff?' ('+(diff>0?'▲ ':'▼ ')+money(Math.abs(diff))+')':''),'row'))}c.append(d)}
-    up.type='button';up.onclick=()=>{$('in').value=i.name;$('ip').value='';$('iqty').value=i.qty||'';$('itot').textContent='₹0';$('itf').scrollIntoView();$('ip').focus()};
-    const b=el('div','','two');b.append(up,del(i.id));c.append(b);return c}));
+  $('items').replaceChildren(...goods.map(i=>itemCard(i,true)));
+  const pick=$('iv').value;
+  $('iv').replaceChildren(...[['','Select vendor'],...vendors.map(v=>[v.name,v.name]).sort((a,b)=>a[0].localeCompare(b[0]))].map(([val,t])=>{const o=el('option',t);o.value=val;return o}));
+  $('iv').value=pick;
   if(!vendors.length)$('list').append(el('p','No vendors yet. Add your first bill on Home.','mute'));
   filter();
+}
+function editItem(i){
+  document.querySelector('[data-t=stock]').click();
+  const v=[...$('iv').options].find(o=>i.vendor&&same(o.value,i.vendor));$('iv').value=v?v.value:'';
+  $('in').value=i.name;$('ip').value='';$('iqty').value=i.qty||'';$('itot').textContent='₹0';$('itf').scrollIntoView();
+}
+function itemCard(i,showVendor){
+  const c=el('div','','item'),top=el('div','','top'),l=el('div'),r=el('div','','amt'),h=Array.isArray(i.history)?i.history:[];
+  c.dataset.n=(i.name+' '+(i.vendor||'')).toLowerCase();
+  l.append(el('b',i.name));
+  if(showVendor)l.append(el('div',i.vendor||'No vendor yet. Tap Edit to choose one.',i.vendor?'mute':'mute red'));
+  if(i.qty)l.append(el('div','Qty '+i.qty+' · Value '+money(i.qty*i.price),'mute'));
+  r.append(el('b',money(i.price)),el('div','per item','mute'));top.append(l,r);c.append(top);
+  if(h.length>1){const d=el('details');d.append(el('summary','Price history'));
+    for(let k=h.length-1;k>=0;k--){const diff=k?h[k].price-h[k-1].price:0;d.append(el('div',(h[k].date?nice(h[k].date):'Earlier')+': '+money(h[k].price)+(diff?' ('+(diff>0?'▲ ':'▼ ')+money(Math.abs(diff))+')':''),'row'))}c.append(d)}
+  const up=el('button','Edit / new price'),b=el('div','','acts');up.type='button';up.onclick=()=>editItem(i);b.append(up,del(i.id));c.append(b);return c;
 }
 function del(id){const x=el('button','Delete');x.type='button';x.onclick=()=>{if(x.textContent=='Delete'){x.textContent='Confirm delete';return}remove(id)};return x}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -142,14 +160,14 @@ async function put(id,o){
   if(col)return col.doc(id).set(o);
   const next=[...items.filter(i=>i.id!=id),{id,...o}];localStorage.setItem(KEY,JSON.stringify(next));items=next;render();
 }
-function saveItem(name,price,date,qty){
-  const old=items.find(i=>i.type=='item'&&same(i.name,name));
+function saveItem(vendor,name,price,date,qty){
+  const match=items.filter(i=>i.type=='item'&&same(i.name,name)),old=match.find(i=>i.vendor&&same(i.vendor,vendor))||match.find(i=>!i.vendor);
   let h=old?(Array.isArray(old.history)?[...old.history]:[{price:old.price,date:''}]):[];
   h.sort((a,b)=>a.date.localeCompare(b.date));
   const before=h.filter(x=>x.date<=date).pop();
   if(!before||before.price!=price)h.push({price,date});
   h.sort((a,b)=>a.date.localeCompare(b.date));
-  return put(old?.id||newId(),{type:'item',name:old?.name||name,price:h[h.length-1].price,qty:qty??old?.qty??0,history:h.slice(-50)});
+  return put(old?.id||newId(),{type:'item',vendor,name:old?.name||name,price:h[h.length-1].price,qty:qty??old?.qty??0,history:h.slice(-50)});
 }
 function saveLocal(){localStorage.setItem(KEY,JSON.stringify(items))}
 async function remove(id){
@@ -163,17 +181,17 @@ $('f').onsubmit=async e=>{
   const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'||type=='sale'?$('due').value:'',note:$('note').value.trim(),item:name,qty:name?+$('qty').value:0,rate:name?+$('rate').value:0};
   $('save').disabled=true;
   try{
-    await put(id,item);if(type=='bill'&&name&&item.rate)await saveItem(name,item.rate,item.date);
+    await put(id,item);if(type=='bill'&&name&&item.rate)await saveItem(vendor,name,item.rate,item.date);
     ['vendor','amount','due','note','item','qty','rate'].forEach(k=>$(k).value='');$('msg').textContent='Saved.';$('sheet').hidden=true;
   }catch(err){$('msg').textContent='Not saved. Check your internet and try again.'}
   $('save').disabled=false;
 };
 $('qty').oninput=$('rate').oninput=()=>{const t=$('qty').value*$('rate').value;if(t)$('amount').value=t.toFixed(2)};
-$('item').onchange=()=>{const f=items.find(i=>i.type=='item'&&same(i.name,clean($('item').value)));if(f&&type=='bill'){$('rate').value=f.price;$('rate').oninput()}};
+$('item').onchange=()=>{const f=items.find(i=>i.type=='item'&&same(i.name,clean($('item').value))&&i.vendor&&same(i.vendor,clean($('vendor').value)));if(f&&type=='bill'){$('rate').value=f.price;$('rate').oninput()}};
 $('vf').onsubmit=async e=>{e.preventDefault();const vendor=clean($('vn').value),phone=$('vp').value.trim(),cat=clean($('vc').value),kind='vendor';if(!vendor)return;
   try{await put(items.find(i=>i.type==kind&&same(i.vendor,vendor))?.id||newId(),{type:kind,vendor,phone,category:cat||items.find(i=>i.type=='vendor'&&same(i.vendor,vendor))?.category||''});e.target.reset()}catch(x){$('msg').textContent='Vendor not saved.'}};
-$('itf').onsubmit=async e=>{e.preventDefault();const n=clean($('in').value);if(!n)return;
-  try{await saveItem(n,+$('ip').value,iso(new Date()),$('iqty').value===''?null:+$('iqty').value);e.target.reset();$('itot').textContent='₹0'}catch(x){$('msg').textContent='Item not saved.'}};
+$('itf').onsubmit=async e=>{e.preventDefault();const n=clean($('in').value),vn=$('iv').value;if(!n||!vn)return;
+  try{await saveItem(vn,n,+$('ip').value,iso(new Date()),$('iqty').value===''?null:+$('iqty').value);e.target.reset();$('itot').textContent='₹0'}catch(x){$('msg').textContent='Item not saved.'}};
 $('bk').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='vendor-khata-backup-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();$('bmsg').textContent='Backup file created. Check your Downloads.'};
 $('rs').onchange=async e=>{
   try{
