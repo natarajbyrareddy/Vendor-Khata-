@@ -66,9 +66,16 @@ nav button[data-t=home][aria-current=page]{background:#e8efff;color:#1d4ed8}nav 
 #recent .tx,#list details,#items .item,.bill{border-left:1px solid var(--line)}
 input:focus,select:focus{outline:none;box-shadow:none;border-color:var(--soft)}.card,.total,form,details,#items .row{box-shadow:none}
 details.bill{padding:14px;margin-bottom:0}details.bill>summary{padding:0}.bill .bill{border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0 0}
+*{font-family:-apple-system,system-ui,sans-serif!important}
+main{position:relative}#bki{position:absolute;top:calc(14px);right:16px;width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center;color:#1b5e3a}
+nav{grid-template-columns:repeat(3,1fr)}nav button[data-t=backup]{display:none}
+h1{color:#1b5e3a;padding-right:52px}section h2,h2{color:var(--ink)}
+.sug button{background:var(--card);color:var(--ink);border-color:var(--line);font-weight:400}
+#f .two:has([data-k]){display:none}.sum,#bbody .tx{cursor:pointer}
+@media(prefers-color-scheme:dark){h1,#bki{color:#6fcf97}}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
-<section id="home"><div class="two"><div class="sum out"><b id="total">₹0</b>Unpaid</div><div class="sum in"><b id="tpaid">₹0</b>Paid</div></div>
+<section id="home"><button type="button" id="bki" aria-label="Backup and restore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8M12 21v-9m-3 3 3-3 3 3"/></svg></button><div class="two"><div class="sum out" data-b="unpaid" role="button" tabindex="0"><b id="total">₹0</b>Unpaid</div><div class="sum in" data-b="paid" role="button" tabindex="0"><b id="tpaid">₹0</b>Paid</div></div>
 <p id="alert" class="mute"></p><h2>Transactions</h2><div id="recent"></div>
 <div class="fab"><button data-n="pay">Pay vendor</button><button data-n="bill" class="main">+ Purchase bill</button></div>
 
@@ -83,7 +90,7 @@ details.bill{padding:14px;margin-bottom:0}details.bill>summary{padding:0}.bill .
 <div id="vpage" class="screen" hidden><button type="button" class="back" data-x>← Back</button><div id="vbody"></div></div>
 <div id="vsheet" class="screen" hidden><button type="button" class="back" data-x>← Back</button><form id="vf"><label>Name<input id="vn" list="names" required maxlength="60"></label><label>Item category<input id="vc" maxlength="60" placeholder="Rice, oil, pulses…"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save</button></form></div>
 <div id="isheet" class="screen" hidden><button type="button" class="back" data-x>← Back</button><form id="itf"><label>Vendor (required)<select id="iv" required></select></label><label>Item name<input id="in" autocomplete="off" required maxlength="60"></label><datalist id="inames"></datalist><label>Purchase price per item (₹)<input id="ip" type="number" inputmode="decimal" min="1" step="0.01" required></label><label>Number of items<input id="iqty" type="number" inputmode="decimal" min="0" step="0.01"></label><div class="card tot">Stock value <b id="itot">₹0</b></div><button class="main">Save / update item</button></form></div>
-<div id="sheet" class="screen top2" hidden><form id="f">
+<div id="sheet" class="screen top2" hidden><h2 id="stitle"></h2><form id="f">
 <button type="button" id="close" class="back">← Back</button>
 <div class="two"><button type="button" data-k="bill">Purchase bill</button><button type="button" data-k="pay">Payment made</button></div>
 <label><span id="who">Vendor name</span><input id="vendor" list="names" required maxlength="60"></label><datalist id="names"></datalist>
@@ -94,6 +101,7 @@ details.bill{padding:14px;margin-bottom:0}details.bill>summary{padding:0}.bill .
 <label>Note (bill no., bags, UPI, cash)<input id="note" maxlength="100"></label>
 <span id="msg" class="mute" role="status">Loading your records…</span><button class="main" id="save" disabled>Save bill</button>
 </form></div>
+<div id="bpage" class="screen" hidden><button type="button" class="back" data-x>← Back</button><div id="bbody"></div></div>
 <nav><button data-t="home" aria-current="page">Dashboard</button><button data-t="vendors">Vendors</button><button data-t="stock">Items</button><button data-t="backup">Backup</button></nav>
 <script>
 const $=id=>document.getElementById(id),KEY='vendorKhata';
@@ -104,13 +112,21 @@ const nice=s=>new Date(s+'T00:00').toLocaleDateString('en-IN',{day:'numeric',mon
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 const KIND={bill:['Purchase bill','Vendor name'],pay:['Payment made','Vendor name']};
 let left={};
-function setType(t){type=t;const p=t=='pay';$('dl').hidden=$('bi').hidden=$('stl').hidden=p;$('bi').querySelectorAll('input').forEach(x=>x.disabled=p);$('who').textContent=KIND[t][1];$('save').textContent='Save '+KIND[t][0].toLowerCase();
+function setType(t){type=t;const p=t=='pay';$('dl').hidden=$('bi').hidden=$('stl').hidden=p;$('bi').querySelectorAll('input').forEach(x=>x.disabled=p);$('who').textContent=KIND[t][1];$('stitle').textContent=KIND[t][0];$('save').textContent='Save '+KIND[t][0].toLowerCase();
   document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==t));names()}
 function names(){const c=type=='sale'||type=='recv',set=new Set(items.filter(i=>i.type!='item'&&['sale','recv','customer'].includes(i.type)==c).map(i=>i.vendor));$('names').replaceChildren(...[...set].map(n=>{const o=el('option');o.value=n;return o}))}
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>setType(b.dataset.k));
 function openBill(t){setType(t);picks();$('msg').textContent='';$('sheet').hidden=false}
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>openBill(b.dataset.n));
 let cur='';const opened=new Set();
+function goVendor(name,id){if(id)opened.add(id);cur='list'+name.toLowerCase();render();$('vpage').hidden=false;$('vpage').scrollTop=0}
+function row(i,amount,label,cls){const r=el('div','','card tx'),l=el('span',i.vendor),x=el('span',money(amount));l.append(el('br'),el('span',nice(i.date),'mute'));x.append(el('br'),el('span',label,cls));r.append(l,x);r.onclick=()=>{$('bpage').hidden=true;goVendor(i.vendor,i.type=='bill'?i.id:'')};return r}
+document.querySelectorAll('[data-b]').forEach(c=>c.onclick=()=>{
+  const newest=(a,b)=>b.date.localeCompare(a.date),bills=items.filter(i=>i.type=='bill').sort(newest),box=$('bbody');
+  if(c.dataset.b=='unpaid'){const u=bills.filter(i=>left[i.id]>0);box.replaceChildren(el('h2','Unpaid bills'),...u.map(i=>row(i,left[i.id]/100,left[i.id]<Math.round(i.amount*100)?'Partial paid':'Unpaid','mute red')));if(!u.length)box.append(el('p','No unpaid bills.','mute'))}
+  else{const d=bills.filter(i=>left[i.id]<=0),p=items.filter(i=>i.type=='pay').sort(newest);box.replaceChildren(el('h2','Paid bills'),...d.map(i=>row(i,i.amount,'Paid','mute green')));if(!d.length)box.append(el('p','No fully paid bills.','mute'));box.append(el('h2','Payments made'),...p.map(i=>row(i,i.amount,'Payment','mute green')));if(!p.length)box.append(el('p','No payments yet.','mute'))}
+  $('bpage').hidden=false;$('bpage').scrollTop=0});
+$('bki').onclick=()=>document.querySelector('[data-t=backup]').click();
 document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{b.parentElement.hidden=true;if(b.parentElement.id=='vpage')cur=''});
 $('newv').onclick=()=>{$('vf').reset();$('vsheet').hidden=false};
 $('newi').onclick=()=>editItem({vendor:'',name:'',qty:''});
@@ -128,15 +144,15 @@ function addLine(){
 function suggest(input,owner,pick){
   const box=el('div','','sug');input.parentElement.after(box);
   const show=()=>{const q=clean(input.value).toLowerCase(),v=clean(owner().value).toLowerCase(),mine=i=>(i.vendor||'').toLowerCase()==v;
-    box.replaceChildren(...items.filter(i=>q&&i.type=='item'&&(!v||!i.vendor||mine(i))&&i.name.toLowerCase().includes(q)&&i.name.toLowerCase()!=q).sort((a,b)=>mine(b)-mine(a)||a.name.localeCompare(b.name)).slice(0,6).map(i=>{
-      const b=el('button',i.name+' · '+money(i.price)+(mine(i)||!i.vendor?'':' · '+i.vendor));b.type='button';b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{input.value=i.name;box.replaceChildren();pick(i)};return b}))};
+    box.replaceChildren(...items.filter(i=>q&&i.type=='item'&&i.name.toLowerCase().includes(q)&&i.name.toLowerCase()!=q).sort((a,b)=>mine(b)-mine(a)||a.name.localeCompare(b.name)).filter((i,k,a)=>a.findIndex(x=>x.name.toLowerCase()==i.name.toLowerCase())==k).slice(0,6).map(i=>{
+      const b=el('button',i.name+' · '+money(i.price));b.type='button';b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{input.value=i.name;box.replaceChildren();pick(i)};return b}))};
   input.addEventListener('input',show);input.addEventListener('focus',show);input.addEventListener('blur',()=>setTimeout(()=>box.replaceChildren(),250));
 }
 $('addline').onclick=addLine;addLine();
 suggest($('in'),()=>$('iv'),i=>{$('ip').value=i.price;$('ip').oninput&&$('ip').oninput()});
-function picks(){const v=$('vendor').value.trim().replace(/\s+/g,' ').toLowerCase(),own=items.filter(i=>i.type=='item'&&i.vendor&&i.vendor.toLowerCase()==v).sort((a,b)=>a.name.localeCompare(b.name));
+function picks(){const v=$('vendor').value.trim().replace(/\s+/g,' ').toLowerCase(),own=items.filter(i=>i.type=='item').sort((a,b)=>((b.vendor||'').toLowerCase()==v)-((a.vendor||'').toLowerCase()==v)||a.name.localeCompare(b.name)).filter((i,k,a)=>a.findIndex(x=>x.name.toLowerCase()==i.name.toLowerCase())==k);
   const opt=(val,t)=>{const o=el('option',t);o.value=val;return o};
-  $('pick').replaceChildren(opt('',!v?'Enter vendor name first':own.length?'Choose an item':'No saved items for this vendor'),...own.map(i=>opt(i.id,i.name+' · '+money(i.price))))}
+  $('pick').replaceChildren(opt('',own.length?'Choose an item':'No saved items yet'),...own.map(i=>opt(i.id,i.name+' · '+money(i.price))))}
 $('vendor').addEventListener('input',picks);$('vendor').addEventListener('change',picks);
 $('pick').onchange=()=>{const i=items.find(x=>x.id==$('pick').value);if(!i)return;
   const rows=[...$('lines').children];let r=rows.find(x=>same(clean(x.querySelector('.li').value),i.name));
@@ -165,7 +181,7 @@ let show='';
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{show=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x==b));filter()});
 function alertIn(f,t){f.append(el('span',t,'mute red'))}
 function filter(){const q=$('vq').value.trim().toLowerCase(),p=$('iq').value.trim().toLowerCase();
-  [...$('list').children].forEach(d=>d.hidden=!(d.dataset.q||'').includes(q)||(show&&d.dataset.s!=show));
+  [...$('list').children].forEach(d=>d.hidden=!(d.dataset.q||'').includes(q)||(show&&!d.dataset.s.split(' ').includes(show)));
   [...$('items').children].forEach(r=>r.hidden=!(r.dataset.n||'').includes(p))}
 $('vq').oninput=$('iq').oninput=filter;
 document.querySelectorAll('section .back:not(#close)').forEach(b=>b.onclick=()=>document.querySelector('[data-t=home]').click());
@@ -185,11 +201,11 @@ function render(){
   const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.p));
   const draw=(box,list,words)=>$(box).replaceChildren(...list.map(v=>{
     const d=el('details'),s=el('summary'),l=el('span',v.name);d.dataset.p=box+v.name.toLowerCase();d.open=open.has(d.dataset.p);
-    if(v.info?.category)l.append(el('br'),el('span',v.info.category,'mute'));d.dataset.s=v.owe>0?'unpaid':v.billed?'paid':'';d.dataset.q=(v.name+' '+(v.info?.category||'')).toLowerCase();
+    if(v.info?.category)l.append(el('br'),el('span',v.info.category,'mute'));d.dataset.s=(v.owe>0?'unpaid ':'')+(v.paid>0?'paid':'');d.dataset.q=(v.name+' '+(v.info?.category||'')).toLowerCase();
     l.append(el('br'),el('span',v.owe>0?(v.paid?'Partial paid':'Unpaid')+(v.late?' · '+money(v.late)+' overdue':v.next?' · Pay by '+nice(v.next):''):v.owe<0?'Paid':v.billed?'Paid':'No bills',v.late?'mute red':'mute'));
     s.append(l,el('b',money(Math.max(v.owe,0)),v.owe>0?'':'green'));d.append(s);
     d.append(el('p','Total bills '+money(v.billed)+'. Paid '+money(v.paid)+'. Balance '+money(Math.max(v.owe,0))+'.'+(v.owe<0?' Extra paid '+money(-v.owe)+'.':'')));
-    if(v.info){const r=el('div','','row'),a=el('a','Call '+v.info.phone),w=el('a','WhatsApp');a.href='tel:'+v.info.phone.replace(/[^\d+]/g,'');const n=v.info.phone.replace(/\D/g,'');w.href='https://wa.me/'+(n.length==10?'91'+n:n);a.style.color=w.style.color='inherit';r.append(a,w);if(v.g.length==1)r.append(del(v.info.id));d.append(r)}
+    if(v.info&&v.g.length==1){const r=el('div','','row');r.append(el('span','No bills yet','mute'),del(v.info.id));d.append(r)}
     const own=items.filter(i=>i.type=='item'&&i.vendor&&same(i.vendor,v.name)).sort((a,b)=>a.name.localeCompare(b.name)),add=el('button','+ Add item');
     const nb=el('button','+ Purchase bill','main');nb.type='button';nb.onclick=()=>{openBill('bill');$('vendor').value=v.name;picks()};add.type='button';add.onclick=()=>editItem({vendor:v.name,name:'',qty:''});
     d.append(el('h2','Purchases'),nb);
