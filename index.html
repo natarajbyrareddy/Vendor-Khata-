@@ -75,10 +75,12 @@ h1{color:#1b5e3a;padding-right:52px}section h2,h2{color:var(--ink)}
 @media(prefers-color-scheme:dark){h1,#bki{color:#6fcf97}}
 label:has(#pick){display:none}#list summary b:not(.green){color:#d32f2f}.sug:empty{display:none}
 .back{width:44px;height:44px;flex:none;padding:0;border-radius:50%;font-size:20px}.bar{display:flex;gap:10px;align-items:center}.bar input{flex:1;margin:0!important;height:44px;padding:0 14px}#list{margin-top:10px}
+#remind{padding:12px 14px;margin-top:10px;background:#fff7e6;color:#8a4b00;cursor:pointer}.due{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.due b{white-space:nowrap}#vbody>button{margin-top:8px}
+@media(prefers-color-scheme:dark){#remind{background:var(--card);color:var(--ink)}}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><button type="button" id="bki" aria-label="Backup and restore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8M12 21v-9m-3 3 3-3 3 3"/></svg></button><div class="two"><div class="sum out" data-b="unpaid" role="button" tabindex="0"><b id="total">₹0</b>Unpaid</div><div class="sum in" data-b="paid" role="button" tabindex="0"><b id="tpaid">₹0</b>Paid</div></div>
-<p id="alert" class="mute"></p><h2>Transactions</h2><div id="recent"></div>
+<div id="remind" class="card" role="button" tabindex="0" hidden></div><div id="alert"></div><h2>Transactions</h2><div id="recent"></div>
 <div class="fab"><button data-n="pay">Pay vendor</button><button data-n="bill" class="main">+ Purchase bill</button></div>
 
 </section><section id="vendors" hidden><div class="bar"><button type="button" class="back" aria-label="Back">←</button><input id="vq" type="search" placeholder="Search vendors" aria-label="Search vendors"></div><h2>Vendors</h2><button type="button" class="main" id="newv">+ Add vendor</button><div class="chips"><button type="button" data-f="" aria-pressed="true">All</button><button type="button" data-f="unpaid" aria-pressed="false">Unpaid</button><button type="button" data-f="paid" aria-pressed="false">Paid</button></div><div id="list" style="margin-top:10px"></div>
@@ -96,6 +98,7 @@ label:has(#pick){display:none}#list summary b:not(.green){color:#d32f2f}.sug:emp
 <button type="button" id="close" class="back" aria-label="Back">←</button>
 <div class="two"><button type="button" data-k="bill">Purchase bill</button><button type="button" data-k="pay">Payment made</button></div>
 <label><span id="who">Vendor name</span><input id="vendor" autocomplete="off" required maxlength="60"></label><datalist id="names"></datalist>
+<label id="ml">Payment mode<select id="mode"><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option></select></label>
 <label id="stl">Payment status<select id="st"><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select></label>
 <div id="bi"><label>Add a saved item<select id="pick"></select></label><div id="lines"></div><button type="button" id="addline">+ Add another item</button></div>
 <label>Amount (₹)<input id="amount" type="number" inputmode="decimal" min="1" step="0.01" required></label>
@@ -114,7 +117,7 @@ const nice=s=>new Date(s+'T00:00').toLocaleDateString('en-IN',{day:'numeric',mon
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 const KIND={bill:['Purchase bill','Vendor name'],pay:['Payment made','Vendor name']};
 let left={};
-function setType(t){type=t;const p=t=='pay';$('dl').hidden=$('bi').hidden=$('stl').hidden=p;$('bi').querySelectorAll('input').forEach(x=>x.disabled=p);$('who').textContent=KIND[t][1];$('stitle').textContent=KIND[t][0];$('save').textContent='Save '+KIND[t][0].toLowerCase();
+function setType(t){type=t;const p=t=='pay';$('dl').hidden=$('bi').hidden=$('stl').hidden=p;$('ml').hidden=!p;$('bi').querySelectorAll('input').forEach(x=>x.disabled=p);$('who').textContent=KIND[t][1];$('stitle').textContent=KIND[t][0];$('save').textContent='Save '+KIND[t][0].toLowerCase();
   document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==t));names()}
 function names(){const c=type=='sale'||type=='recv',set=new Set(items.filter(i=>i.type!='item'&&['sale','recv','customer'].includes(i.type)==c).map(i=>i.vendor));$('names').replaceChildren(...[...set].map(n=>{const o=el('option');o.value=n;return o}))}
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>setType(b.dataset.k));
@@ -128,6 +131,7 @@ document.querySelectorAll('[data-b]').forEach(c=>c.onclick=()=>{
   if(c.dataset.b=='unpaid'){const u=bills.filter(i=>left[i.id]>0);box.replaceChildren(el('h2','Unpaid bills'),...u.map(i=>row(i,left[i.id]/100,left[i.id]<Math.round(i.amount*100)?'Partial paid':'Unpaid','mute red')));if(!u.length)box.append(el('p','No unpaid bills.','mute'))}
   else{const d=bills.filter(i=>left[i.id]<=0),p=items.filter(i=>i.type=='pay').sort(newest);box.replaceChildren(el('h2','Paid bills'),...d.map(i=>row(i,i.amount,'Paid','mute green')));if(!d.length)box.append(el('p','No fully paid bills.','mute'));box.append(el('h2','Payments made'),...p.map(i=>row(i,i.amount,'Payment','mute green')));if(!p.length)box.append(el('p','No payments yet.','mute'))}
   $('bpage').hidden=false;$('bpage').scrollTop=0});
+$('remind').onclick=()=>$('bki').click();
 $('bki').onclick=()=>document.querySelector('[data-t=backup]').click();
 document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{b.parentElement.hidden=true;if(b.parentElement.id=='vpage')cur=''});
 $('newv').onclick=()=>{$('vf').reset();$('vsheet').hidden=false};
@@ -194,13 +198,18 @@ function filter(){const q=$('vq').value.trim().toLowerCase(),p=$('iq').value.tri
 $('vq').oninput=$('iq').oninput=filter;
 document.querySelectorAll('section .back:not(#close)').forEach(b=>b.onclick=()=>document.querySelector('[data-t=home]').click());
 $('ip').oninput=$('iqty').oninput=()=>$('itot').textContent=money($('ip').value*$('iqty').value);
+function remind(){let t=0;try{t=+localStorage.getItem('vkBackupAt')||0}catch(x){}
+  const days=Math.floor((Date.now()-t)/864e5);$('remind').hidden=!items.length||(t&&days<7);$('remind').textContent=(t?'Last backup '+days+' days ago.':'No backup recorded yet.')+' Tap to back up.'}
+function backedUp(){try{localStorage.setItem('vkBackupAt',Date.now())}catch(x){}remind()}
 function render(){
   const soon=iso(new Date(Date.now()+7*864e5));left={};
   const vendors=parties(items.filter(i=>['bill','pay','vendor'].includes(i.type)||(i.type=='item'&&i.vendor)));
   const tot=l=>money(l.reduce((s,v)=>s+Math.max(v.owe,0),0));
   $('total').textContent=tot(vendors);$('tpaid').textContent=money(items.filter(i=>i.type=='pay').reduce((s,i)=>s+i.amount,0));
   const late=vendors.reduce((s,v)=>s+v.late,0),due=vendors.filter(v=>v.next&&v.next<=soon).length;
-  $('alert').textContent=(late?money(late)+' overdue to vendors. ':'')+(due?due+' vendor payment(s) due within 7 days.':'');
+  $('alert').replaceChildren(...vendors.filter(v=>v.late||(v.next&&v.next<=soon)).map(v=>{const r=el('div','','due');r.append(el('span',v.name),el('b',v.late?money(v.late)+' overdue':'due '+nice(v.next),v.late?'red':''));r.onclick=()=>goVendor(v.name);return r}));
+  if($('alert').children.length)$('alert').prepend(el('h2','Due now and this week'));
+  remind();
   const tx=items.filter(i=>KIND[i.type]).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
   $('recent').replaceChildren(...tx.map(i=>{const r=el('div','','card tx'),l=el('span',i.vendor),x=el('span',money(i.amount)),p=i.type=='pay'||i.type=='recv',u=!p&&left[i.id]>0;
     l.append(el('br'),el('span',KIND[i.type][0]+', '+nice(i.date),'mute'));x.append(el('br'),el('span',p?'Paid':u?(left[i.id]<Math.round(i.amount*100)?'Partial paid':'Unpaid'):'Paid',u?'mute red':'mute green'));r.append(l,x);r.style.cursor='pointer';r.setAttribute('role','button');r.tabIndex=0;r.onclick=()=>{opened.add(i.id);cur='list'+i.vendor.toLowerCase();render();$('vpage').hidden=false;$('vpage').scrollTop=0};return r}));
@@ -217,10 +226,14 @@ function render(){
     if(v.info&&v.g.length==1){const r=el('div','','row');r.append(el('span','No bills yet','mute'),del(v.info.id));d.append(r)}
     const own=items.filter(i=>i.type=='item'&&i.vendor&&same(i.vendor,v.name)).sort((a,b)=>a.name.localeCompare(b.name)),add=el('button','+ Add item');
     const nb=el('button','+ Purchase bill','main');nb.type='button';nb.onclick=()=>{openBill('bill');$('vendor').value=v.name;picks()};add.type='button';add.onclick=()=>editItem({vendor:v.name,name:'',qty:''});
-    d.append(el('h2','Purchases'),nb);
+    const st=el('button','Share statement');st.type='button';st.onclick=async()=>{
+      const rows=v.g.filter(i=>i.type=='bill'||i.type=='pay').sort((a,b)=>a.date.localeCompare(b.date)).map(i=>nice(i.date)+'  '+(i.type=='bill'?'Bill ':'Paid ')+money(i.amount)+(i.mode?' ('+i.mode+')':'')+(i.note?' - '+i.note:''));
+      const text=['Siri Rice Traders','Statement: '+v.name,'',...rows,'','Total bills: '+money(v.billed),'Total paid: '+money(v.paid),(v.owe<0?'Extra paid: ':'Balance: ')+money(Math.abs(v.owe))].join('\n');
+      try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);st.textContent='Copied'}}catch(x){}};
+    d.append(st,el('h2','Purchases'),nb);
     const pays=[];v.g.filter(i=>i.type=='bill'||i.type=='pay').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
       const bill=i.type=='bill',due=left[i.id],c=el(bill?'details':'div','','bill'),head=el(bill?'summary':'div','','top'),l=el('div'),r=el('div','','amt'),acts=el('div','','acts');
-      l.append(el('b',bill?'Purchase bill':'Payment'),el('div',nice(i.date),'mute'));
+      l.append(el('b',bill?'Purchase bill':'Payment'),el('div',nice(i.date)+(i.mode?' · '+i.mode:''),'mute'));
       r.append(el('b',money(i.amount),bill?'':'green'));
       if(bill)r.append(el('div',due<=0?'Paid':due<Math.round(i.amount*100)?'Partial paid · '+money(due/100)+' left':'Unpaid',due<=0?'mute green':'mute red'));
       head.append(l,r);c.append(head);
@@ -294,7 +307,7 @@ $('f').onsubmit=async e=>{
   const id=newId();
   const lines=type=='bill'?[...$('lines').children].map(r=>({item:clean(r.querySelector('.li').value),qty:+r.querySelector('.lq').value,rate:+r.querySelector('.lr').value})):[];
   if(lines.some(l=>!l.item)){$('msg').textContent='Enter a name for every item.';return}
-  const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'?$('due').value:'',note:$('note').value.trim(),lines};
+  const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'?$('due').value:'',note:$('note').value.trim(),lines};if(type=='pay')item.mode=$('mode').value;
   const key=[type,vendor.toLowerCase(),item.amount,item.date].join('|');
   if(warned!=key&&items.some(i=>i.type==type&&i.vendor.toLowerCase()==vendor.toLowerCase()&&i.amount==item.amount&&i.date==item.date)){warned=key;$('msg').textContent='This '+(type=='pay'?'payment':'bill')+' is already saved for this date. Tap Save again only if it is a second one.';return}
   warned='';
@@ -312,8 +325,8 @@ $('itf').onsubmit=async e=>{e.preventDefault();const n=clean($('in').value),vn=$
 $('bk').onclick=async()=>{
   const name='vendor-khata-backup-'+iso(new Date())+'.json',file=new File([JSON.stringify(items)],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file]});$('bmsg').textContent='Backup shared.'}catch(x){$('bmsg').textContent='Backup not saved.'}return}
-  const a=el('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();$('bmsg').textContent='Backup file downloaded.'};
+    try{await navigator.share({files:[file]});$('bmsg').textContent='Backup shared.';backedUp()}catch(x){$('bmsg').textContent='Backup not saved.'}return}
+  const a=el('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();$('bmsg').textContent='Backup file downloaded.';backedUp()};
 $('rs').onchange=async e=>{
   try{
     const data=JSON.parse(await e.target.files[0].text());
