@@ -77,6 +77,12 @@ label:has(#pick){display:none}#list summary b:not(.green){color:#d32f2f}.sug:emp
 .back{width:44px;height:44px;flex:none;padding:0;border-radius:50%;font-size:20px}.bar{display:flex;gap:10px;align-items:center}.bar input{flex:1;margin:0!important;height:44px;padding:0 14px}#list{margin-top:10px}
 #remind{padding:12px 14px;margin-top:10px;background:#fff7e6;color:#8a4b00;cursor:pointer}.due{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.due b{white-space:nowrap}#vbody>button{margin-top:8px}
 @media(prefers-color-scheme:dark){#remind{background:var(--card);color:var(--ink)}}
+.sums{padding:4px 14px}.sums .row{padding:12px 0;font-size:14px}.sums .row:first-child{border-top:0}.sums b{font-size:16px}
+#stext{white-space:pre-wrap;padding:16px;margin-bottom:12px}#spage{z-index:7}#share{width:100%}
+label:has(#iqty),.card.tot{display:none}
+.green,.mute.green,.in,#tpaid,.sums .green{color:#0b5d2a}.red,.sums .red{color:#c62828}
+.out{background:#fff1d6;border-color:#f0c36d}#remind{background:#eaf2ff;color:#1e40af}
+@media(prefers-color-scheme:dark){.green,.mute.green,.in,#tpaid,.sums .green{color:#6fcf97}.out,#remind{background:var(--card)}#remind{color:var(--ink)}}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><button type="button" id="bki" aria-label="Backup and restore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8M12 21v-9m-3 3 3-3 3 3"/></svg></button><div class="two"><div class="sum out" data-b="unpaid" role="button" tabindex="0"><b id="total">₹0</b>Unpaid</div><div class="sum in" data-b="paid" role="button" tabindex="0"><b id="tpaid">₹0</b>Paid</div></div>
@@ -107,6 +113,7 @@ label:has(#pick){display:none}#list summary b:not(.green){color:#d32f2f}.sug:emp
 <span id="msg" class="mute" role="status">Loading your records…</span><button class="main" id="save" disabled>Save bill</button>
 </form></div>
 <div id="bpage" class="screen" hidden><button type="button" class="back" data-x aria-label="Back">←</button><div id="bbody"></div></div>
+<div id="spage" class="screen" hidden><button type="button" class="back" data-x aria-label="Back">←</button><h2>Statement</h2><div class="card" id="stext"></div><button type="button" id="share">Share</button></div>
 <nav><button data-t="home" aria-current="page">Dashboard</button><button data-t="vendors">Vendors</button><button data-t="stock">Items</button><button data-t="backup">Backup</button></nav>
 <script>
 const $=id=>document.getElementById(id),KEY='vendorKhata';
@@ -132,6 +139,7 @@ document.querySelectorAll('[data-b]').forEach(c=>c.onclick=()=>{
   else{const d=bills.filter(i=>left[i.id]<=0),p=items.filter(i=>i.type=='pay').sort(newest);box.replaceChildren(el('h2','Paid bills'),...d.map(i=>row(i,i.amount,'Paid','mute green')));if(!d.length)box.append(el('p','No fully paid bills.','mute'));box.append(el('h2','Payments made'),...p.map(i=>row(i,i.amount,'Payment','mute green')));if(!p.length)box.append(el('p','No payments yet.','mute'))}
   $('bpage').hidden=false;$('bpage').scrollTop=0});
 $('remind').onclick=()=>$('bki').click();
+$('share').onclick=async()=>{const text=$('stext').textContent;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);$('share').textContent='Copied'}}catch(x){}};
 $('bki').onclick=()=>document.querySelector('[data-t=backup]').click();
 document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{b.parentElement.hidden=true;if(b.parentElement.id=='vpage')cur=''});
 $('newv').onclick=()=>{$('vf').reset();$('vsheet').hidden=false};
@@ -178,12 +186,12 @@ function parties(src){
   const today=iso(new Date()),groups={};
   src.forEach(i=>(groups[i.vendor.toLowerCase()]??=[]).push(i));
   const vendors=Object.values(groups).map(g=>{
-    let paid=g.filter(i=>i.type=='pay').reduce((s,i)=>s+Math.round(i.amount*100),0),owe=-paid,late=0,next='';
-    const direct={};g.filter(i=>i.type=='bill').forEach(b=>{const d=Math.min(Math.round(b.amount*100),g.filter(p=>p.type=='pay'&&p.billId==b.id).reduce((s,p)=>s+Math.round(p.amount*100),0));direct[b.id]=d;paid-=d});
-    g.filter(i=>i.type=='bill').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.date.localeCompare(b.date)).forEach(b=>{
-      const a=Math.round(b.amount*100),need=a-direct[b.id],used=Math.min(need,paid),rest=need-used;paid-=used;owe+=a;left[b.id]=rest;
-      if(rest&&b.due){if(b.due<today)late+=rest;else if(!next||b.due<next)next=b.due}
-    });
+    let owe=0,late=0,next='';
+    const need={};g.filter(i=>i.type=='bill').forEach(b=>need[b.id]=Math.round(b.amount*100));
+    const pays=g.filter(i=>i.type=='pay').sort((a,b)=>a.date.localeCompare(b.date)),bills=g.filter(i=>i.type=='bill').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.date.localeCompare(b.date));
+    const free=pays.map(p=>{let m=Math.round(p.amount*100);if(p.billId in need){const u=Math.min(m,need[p.billId]);need[p.billId]-=u;m-=u}return{m,date:p.date}});
+    free.forEach(p=>bills.forEach(b=>{if(b.date<=p.date){const u=Math.min(p.m,need[b.id]);need[b.id]-=u;p.m-=u}}));
+    bills.forEach(b=>{const rest=need[b.id];left[b.id]=rest;owe+=rest;if(rest&&b.due){if(b.due<today)late+=rest;else if(!next||b.due<next)next=b.due}});
     const sum=t=>g.filter(i=>i.type==t).reduce((s,i)=>s+i.amount,0),info=g.find(i=>i.type=='vendor');
     return{name:g[0].vendor,g,info,billed:sum('bill'),paid:sum('pay'),owe:owe/100,late:late/100,next};
   }).sort((a,b)=>b.late-a.late||(a.next||'9999').localeCompare(b.next||'9999')||b.owe-a.owe);
@@ -222,14 +230,14 @@ function render(){
     l.append(el('br'),el('span',v.owe>0?(v.paid?'Partial paid':'Unpaid')+(v.late?' · '+money(v.late)+' overdue':v.next?' · Pay by '+nice(v.next):''):v.owe<0?'Paid':v.billed?'Paid':'No bills',v.late?'mute red':'mute'));
     if(v.paid>0)l.append(el('br'),el('span','Paid so far '+money(v.paid),'mute green'));
     s.append(l,el('b',money(Math.max(v.owe,0)),v.owe>0?'':'green'));d.append(s);
-    d.append(el('p','Total bills '+money(v.billed)+'. Paid '+money(v.paid)+'. Balance '+money(Math.max(v.owe,0))+'.'+(v.owe<0?' Extra paid '+money(-v.owe)+'.':'')));
+    {const t=el('div','','card sums');[['Total bills',v.billed,''],['Paid',v.paid,'green'],['Balance',v.owe,'red']].forEach(([k,a,c])=>{const r=el('div','','row');r.append(el('span',k),el('b',money(a),c));t.append(r)});d.append(t)}
     if(v.info&&v.g.length==1){const r=el('div','','row');r.append(el('span','No bills yet','mute'),del(v.info.id));d.append(r)}
     const own=items.filter(i=>i.type=='item'&&i.vendor&&same(i.vendor,v.name)).sort((a,b)=>a.name.localeCompare(b.name)),add=el('button','+ Add item');
     const nb=el('button','+ Purchase bill','main');nb.type='button';nb.onclick=()=>{openBill('bill');$('vendor').value=v.name;picks()};add.type='button';add.onclick=()=>editItem({vendor:v.name,name:'',qty:''});
-    const st=el('button','Share statement');st.type='button';st.onclick=async()=>{
+    const st=el('button','View statement');st.type='button';st.onclick=async()=>{
       const rows=v.g.filter(i=>i.type=='bill'||i.type=='pay').sort((a,b)=>a.date.localeCompare(b.date)).map(i=>nice(i.date)+'  '+(i.type=='bill'?'Bill ':'Paid ')+money(i.amount)+(i.mode?' ('+i.mode+')':'')+(i.note?' - '+i.note:''));
-      const text=['Siri Rice Traders','Statement: '+v.name,'',...rows,'','Total bills: '+money(v.billed),'Total paid: '+money(v.paid),(v.owe<0?'Extra paid: ':'Balance: ')+money(Math.abs(v.owe))].join('\n');
-      try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);st.textContent='Copied'}}catch(x){}};
+      const text=['Siri Rice Traders','Statement: '+v.name,'',...rows,'','Total bills: '+money(v.billed),'Total paid: '+money(v.paid),'Balance: '+money(v.owe)].join('\n');
+      $('stext').textContent=text;$('share').textContent='Share';$('spage').hidden=false;$('spage').scrollTop=0};
     d.append(st,el('h2','Purchases'),nb);
     const pays=[];v.g.filter(i=>i.type=='bill'||i.type=='pay').sort((a,b)=>b.date.localeCompare(a.date)).forEach(i=>{
       const bill=i.type=='bill',due=left[i.id],c=el(bill?'details':'div','','bill'),head=el(bill?'summary':'div','','top'),l=el('div'),r=el('div','','amt'),acts=el('div','','acts');
@@ -273,7 +281,7 @@ function itemCard(i,showVendor){
   c.dataset.n=(i.name+' '+(i.vendor||'')).toLowerCase();
   l.append(el('b',i.name));
   if(showVendor)l.append(el('div',i.vendor||'No vendor yet. Tap Edit to choose one.',i.vendor?'mute':'mute red'));
-  if(i.qty)l.append(el('div','Qty '+i.qty+' · Value '+money(i.qty*i.price),'mute'));
+  
   r.append(el('span','PP ','mute'),el('b',money(i.price),'pp'),el('div','per item','mute'));top.append(l,r);c.append(top);
   if(h.length>1){const d=el('details');d.append(el('summary','Price history'));
     for(let k=h.length-1;k>=0;k--){const diff=k?h[k].price-h[k-1].price:0;d.append(el('div',(h[k].date?nice(h[k].date):'Earlier')+': '+money(h[k].price)+(diff?' ('+(diff>0?'▲ ':'▼ ')+money(Math.abs(diff))+')':''),'row'))}c.append(d)}
