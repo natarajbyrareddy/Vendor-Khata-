@@ -83,6 +83,7 @@ label:has(#iqty),.card.tot{display:none}
 .green,.mute.green,.in,#tpaid,.sums .green{color:#0b5d2a}.red,.sums .red{color:#c62828}
 .out{background:#fff1d6;border-color:#f0c36d}#remind{background:#eaf2ff;color:#1e40af}
 @media(prefers-color-scheme:dark){.green,.mute.green,.in,#tpaid,.sums .green{color:#6fcf97}.out,#remind{background:var(--card)}#remind{color:var(--ink)}}
+#login{z-index:20}#sync{position:fixed;z-index:30;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top,0px));background:#fdecec;color:#b42318;padding:10px;border-radius:12px}
 </style></head><body><main>
 <h1>Siri Rice Traders</h1>
 <section id="home"><button type="button" id="bki" aria-label="Backup and restore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8M12 21v-9m-3 3 3-3 3 3"/></svg></button><div class="two"><div class="sum out" data-b="unpaid" role="button" tabindex="0"><b id="total">₹0</b>Unpaid</div><div class="sum in" data-b="paid" role="button" tabindex="0"><b id="tpaid">₹0</b>Paid</div></div>
@@ -95,7 +96,7 @@ label:has(#iqty),.card.tot{display:none}
 </section><section id="stock" hidden><div class="bar"><button type="button" class="back" aria-label="Back">←</button><input id="iq" type="search" placeholder="Search items" aria-label="Search items" style="margin-bottom:10px"></div><h2>Items and purchase price</h2><button type="button" class="main" id="newi" style="margin-bottom:10px">+ Add item</button><div id="items"></div>
 
 </section><section id="backup" hidden><button type="button" class="back" aria-label="Back">←</button><h2>Backup</h2><p class="mute">Save a backup every week and keep it in Files, Drive or WhatsApp.</p>
-<div class="two"><button type="button" id="bk">Back up</button><label class="filebtn">Restore<input type="file" id="rs" hidden></label></div><p id="bmsg" class="mute" role="status"></p>
+<div class="two"><button type="button" id="bk">Back up</button><label class="filebtn">Restore<input type="file" id="rs" hidden></label></div><div class="two" style="margin-top:10px"><button type="button" id="up">Upload phone records</button><button type="button" id="out">Sign out</button></div><p id="bmsg" class="mute" role="status"></p>
 </section></main>
 <div id="vpage" class="screen" hidden><button type="button" class="back" data-x aria-label="Back">←</button><div id="vbody"></div></div>
 <div id="vsheet" class="screen" hidden><button type="button" class="back" data-x aria-label="Back">←</button><form id="vf"><label>Name<input id="vn" list="names" required maxlength="60"></label><label>Item category<input id="vc" maxlength="60" placeholder="Rice, oil, pulses…"></label><label>Mobile number<input id="vp" type="tel" required maxlength="15"></label><button class="main">Save</button></form></div>
@@ -114,7 +115,12 @@ label:has(#iqty),.card.tot{display:none}
 </form></div>
 <div id="bpage" class="screen" hidden><button type="button" class="back" data-x aria-label="Back">←</button><div id="bbody"></div></div>
 <div id="spage" class="screen" hidden><button type="button" class="back" data-x aria-label="Back">←</button><h2>Statement</h2><div class="card" id="stext"></div><button type="button" id="share">Share</button></div>
+<div id="login" class="screen"><h1>Siri Rice Traders</h1><form id="lf"><label>Mobile number<input id="em" type="tel" inputmode="numeric" autocomplete="username" placeholder="10-digit number" required></label><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><button class="main" id="lb" disabled>Sign in</button><span id="lmsg" class="mute" role="status">Connecting…</span></form></div>
+<div id="sync" role="status" hidden></div>
 <nav><button data-t="home" aria-current="page">Dashboard</button><button data-t="vendors">Vendors</button><button data-t="stock">Items</button><button data-t="backup">Backup</button></nav>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const $=id=>document.getElementById(id),KEY='vendorKhata';
 let type='bill',items=[],col=null;
@@ -292,7 +298,7 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const clean=t=>t.trim().replace(/\s+/g,' ');
 const same=(a,b)=>a.toLowerCase()==b.toLowerCase();
 async function put(id,o){
-  if(col)return col.doc(id).set(o);
+  if(col){col.doc(id).set(o).catch(syncFail);return}
   const next=[...items.filter(i=>i.id!=id),{id,...o}];localStorage.setItem(KEY,JSON.stringify(next));items=next;render();
 }
 function saveItem(vendor,name,price,date,qty){
@@ -306,7 +312,7 @@ function saveItem(vendor,name,price,date,qty){
 }
 function saveLocal(){localStorage.setItem(KEY,JSON.stringify(items))}
 async function remove(id){
-  try{if(col)await col.doc(id).delete();else{items=items.filter(i=>i.id!=id);saveLocal();render()}}
+  try{if(col)col.doc(id).delete().catch(syncFail);else{items=items.filter(i=>i.id!=id);saveLocal();render()}}
   catch(e){$('msg').textContent='Could not delete. Please try again.'}
 }
 $('f').onsubmit=async e=>{
@@ -347,14 +353,30 @@ $('rs').onchange=async e=>{
 };
 function ready(text){$('save').disabled=false;$('msg').textContent=text;render()}
 function local(){try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}ready('Records are saved only on this device.')}
-(async()=>{
-  try{
-    const db=window.claude&&await claude.use('db'),user=db&&await claude.use('user');
-    if(!user)return local();
-    col=db.collection('data/users/'+await user.id());
-    const t=setTimeout(()=>$('msg').textContent='Still loading. Check your internet.',10000);
-    col.onSnapshot(s=>{clearTimeout(t);items=s.docs.map(d=>({id:d.id,...d.data()}));ready('')},
-      ()=>{clearTimeout(t);$('msg').textContent='Could not load records. Reopen the app.'});
-  }catch(e){col=null;local()}
+function syncFail(e){$('sync').hidden=false;$('sync').textContent='Online save failed ('+(e&&e.code||'error')+'). Check your internet and Firestore rules.'}
+const phoneRecords=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+(function(){
+  if(!window.firebase||!firebase.firestore){$('lmsg').textContent='Could not connect. Check your internet and reopen the app.';return}
+  firebase.initializeApp({apiKey:"AIzaSyB6VuaKx34X6TRa9p1UmBm5kFO89d-LHlU",authDomain:"siri-rice-traders.firebaseapp.com",projectId:"siri-rice-traders",storageBucket:"siri-rice-traders.firebasestorage.app",messagingSenderId:"109568139138",appId:"1:109568139138:web:e75ef2ceef94f83533799b"});
+  const auth=firebase.auth(),db=firebase.firestore();let stop=null;
+  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  $('lf').onsubmit=async e=>{e.preventDefault();const ph=$('em').value.replace(/\D/g,'').replace(/^(91|0)(?=\d{10}$)/,'');if(ph.length!=10){$('lmsg').textContent='Enter your 10-digit mobile number.';return}$('lb').disabled=true;$('lmsg').textContent='Signing in…';
+    try{await auth.signInWithEmailAndPassword(ph+'@siri-rice-traders.app',$('pw').value);$('pw').value=''}
+    catch(x){$('lmsg').textContent=x.code=='auth/network-request-failed'?'No internet connection.':'Could not sign in. Check the number and password.';$('lb').disabled=false}};
+  $('out').onclick=()=>auth.signOut();
+  $('up').onclick=async()=>{
+    const old=phoneRecords();if(!old.length){$('bmsg').textContent='No old records on this phone.';return}
+    if($('up').textContent=='Upload phone records'){$('up').textContent='Confirm upload '+old.length;return}
+    $('up').disabled=true;$('bmsg').textContent='Uploading…';
+    try{const batch=[];for(const{id,...o}of old)batch.push(col.doc(id).set(o));await Promise.all(batch);$('bmsg').textContent='Uploaded '+old.length+' records.'}
+    catch(x){syncFail(x);$('bmsg').textContent='Upload failed.'}
+    $('up').disabled=false;$('up').textContent='Upload phone records'};
+  auth.onAuthStateChanged(user=>{
+    if(stop){stop();stop=null}
+    items=[];$('sync').hidden=true;
+    if(!user){col=null;$('login').hidden=false;$('lb').disabled=false;$('lmsg').textContent='';render();return}
+    col=db.collection('users').doc(user.uid).collection('records');$('login').hidden=true;
+    stop=col.onSnapshot(q=>{items=q.docs.map(d=>({id:d.id,...d.data()}));ready('')},syncFail);
+  });
 })();
 </script></body></html>
