@@ -120,7 +120,7 @@ function names(){const c=type=='sale'||type=='recv',set=new Set(items.filter(i=>
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>setType(b.dataset.k));
 function openBill(t){setType(t);picks();$('msg').textContent='';$('sheet').hidden=false}
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>openBill(b.dataset.n));
-let cur='';const opened=new Set();
+let cur='',warned='';const opened=new Set();
 function goVendor(name,id){if(id)opened.add(id);cur='list'+name.toLowerCase();render();$('vpage').hidden=false;$('vpage').scrollTop=0}
 function row(i,amount,label,cls){const r=el('div','','card tx'),l=el('span',i.vendor),x=el('span',money(amount));l.append(el('br'),el('span',nice(i.date),'mute'));x.append(el('br'),el('span',label,cls));r.append(l,x);r.onclick=()=>{$('bpage').hidden=true;goVendor(i.vendor,i.type=='bill'?i.id:'')};return r}
 document.querySelectorAll('[data-b]').forEach(c=>c.onclick=()=>{
@@ -295,6 +295,9 @@ $('f').onsubmit=async e=>{
   const lines=type=='bill'?[...$('lines').children].map(r=>({item:clean(r.querySelector('.li').value),qty:+r.querySelector('.lq').value,rate:+r.querySelector('.lr').value})):[];
   if(lines.some(l=>!l.item)){$('msg').textContent='Enter a name for every item.';return}
   const item={type,vendor,amount:+$('amount').value,date:$('date').value,due:type=='bill'?$('due').value:'',note:$('note').value.trim(),lines};
+  const key=[type,vendor.toLowerCase(),item.amount,item.date].join('|');
+  if(warned!=key&&items.some(i=>i.type==type&&i.vendor.toLowerCase()==vendor.toLowerCase()&&i.amount==item.amount&&i.date==item.date)){warned=key;$('msg').textContent='This '+(type=='pay'?'payment':'bill')+' is already saved for this date. Tap Save again only if it is a second one.';return}
+  warned='';
   $('save').disabled=true;
   try{
     await put(id,item);if(type=='bill'&&$('st').value=='paid')await put(newId(),{type:'pay',vendor,amount:item.amount,date:item.date,due:'',note:'',billId:id});for(const l of lines)await saveItem(vendor,l.item,l.rate,item.date,l.qty);
